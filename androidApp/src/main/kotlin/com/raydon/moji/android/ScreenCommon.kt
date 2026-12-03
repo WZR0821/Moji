@@ -92,6 +92,7 @@ enum class MojiIcon {
     BookSF, ArrowSquare, DocMagnify, FilterLines, TextViewfinder,
     Mic, ListIndent, Sunrise, TextAppend,
     Envelope, MoonStars, Signature,
+    TabSunHorizon,
 }
 
 @Composable
@@ -185,6 +186,8 @@ fun InkAsset(
     name: String,
     modifier: Modifier = Modifier,
     tint: Color = MaterialTheme.colorScheme.onSurface,
+    /** Null keeps the usual fit (crop for strokes); FillBounds is SwiftUI's plain .resizable(). */
+    contentScale: ContentScale? = null,
 ) {
     val context = LocalContext.current
     val bitmap = remember(name) {
@@ -197,7 +200,7 @@ fun InkAsset(
             bitmap = it.asImageBitmap(),
             contentDescription = null,
             modifier = modifier.clipToBounds(),
-            contentScale = if (name.contains("Divider") || name in listOf("InkHeaderWash", "InkProgressBar", "InkTaskStrike")) ContentScale.Crop else ContentScale.Fit,
+            contentScale = contentScale ?: if (name.contains("Divider") || name in listOf("InkHeaderWash", "InkProgressBar", "InkTaskStrike")) ContentScale.Crop else ContentScale.Fit,
             colorFilter = ColorFilter.tint(tint),
         )
     }
@@ -253,16 +256,20 @@ fun InkRing(modifier: Modifier = Modifier, active: Boolean = false) {
 
 /** Same authored bitmap and directional reveal as InkBrushRing on iOS. */
 @Composable
-fun PomodoroInkRing(progress: Float, active: Boolean, dryFibers: Boolean, modifier: Modifier = Modifier) {
+fun PomodoroInkRing(progress: Float, active: Boolean, dryFibers: Boolean, modifier: Modifier = Modifier,
+                    /** The track's opacity; null keeps the 专注 page's (0.13 active, 0.08 idle). */
+                    trackAlpha: Float? = null,
+                    /** The reveal mask is never narrower than this: iOS max(diameter × 0.19, lineWidth × 4). */
+                    minMaskWidth: Dp = 40.dp) {
     val clamped = progress.coerceIn(0f, 1f)
     Box(modifier.rotate(3f)) {
-        InkAsset("InkTimerRingDirectional", Modifier.fillMaxSize().graphicsLayer { scaleX = -1f }.alpha(if (active) 0.13f else 0.08f))
+        InkAsset("InkTimerRingDirectional", Modifier.fillMaxSize().graphicsLayer { scaleX = -1f }.alpha(trackAlpha ?: if (active) 0.13f else 0.08f))
         if (clamped > 0.001f) InkAsset("InkTimerRingDirectional", Modifier.fillMaxSize()
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
                 val diameter = minOf(size.width, size.height); val radius = diameter * 0.365f
-                val maskWidth = maxOf(diameter * 0.19f, 40.dp.toPx())
+                val maskWidth = maxOf(diameter * 0.19f, minMaskWidth.toPx())
                 fun arc(from: Float, to: Float): Path {
                     val p = Path(); val count = maxOf(2, kotlin.math.ceil((to - from) * 180).toInt())
                     for (i in 0..count) { val t = from + (to - from) * i / count; val angle = Math.toRadians((-84 + 344 * t).toDouble()); val x = center.x + kotlin.math.cos(angle).toFloat() * radius; val y = center.y + kotlin.math.sin(angle).toFloat() * radius; if (i == 0) p.moveTo(x, y) else p.lineTo(x, y) }
@@ -679,6 +686,16 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSfGlyph(kind: M
             p.cubicTo(19.6f * u, 19.4f * u, 21.2f * u, 16.6f * u, 24.4f * u, 16.4f * u)
             drawPath(p, color, style = stroke(1.6f))
             line(3.6f, 24f, 24.4f, 24f, 1.4f)
+        }
+        // "sun.horizon.fill" for the 今天 tab: half a sun resting on the horizon, five rays above it.
+        MojiIcon.TabSunHorizon -> {
+            drawArc(color, 180f, 180f, true, o(8.3f, 11.9f), androidx.compose.ui.geometry.Size(11.4f * u, 11.4f * u))
+            listOf(-90.0, -135.0, -45.0, -165.0, -15.0).forEach { degrees ->
+                val angle = Math.toRadians(degrees)
+                val cx = kotlin.math.cos(angle).toFloat(); val cy = kotlin.math.sin(angle).toFloat()
+                line(14f + cx * 8.4f, 17.6f + cy * 8.4f, 14f + cx * 10.9f, 17.6f + cy * 10.9f, 1.9f)
+            }
+            line(2.6f, 21.6f, 25.4f, 21.6f, 1.9f)
         }
         else -> Unit
     }

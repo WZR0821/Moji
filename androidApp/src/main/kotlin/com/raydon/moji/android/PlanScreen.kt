@@ -122,6 +122,15 @@ fun PlanScreen(viewModel: MojiViewModel) {
     }
     // 说一句添加 comes back to today's list, as on iOS.
     LaunchedEffect(sayRequested) { if (sayRequested) showCalendar = false }
+    // A plan tapped on 今天 opens here, in the full editor (iOS mojiOpenPlanEditor).
+    val planEditorRequest by viewModel.planEditorRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(planEditorRequest) {
+        val id = planEditorRequest ?: return@LaunchedEffect
+        viewModel.planEditorRequest.value = null
+        viewModel.snapshot.value.checkInItems.firstOrNull { it.id == id }?.let { item ->
+            showCalendar = false; addMenu = false; editing = item; editorKind = "planned"; showEditor = true
+        }
+    }
     if (showCalendar) {
         androidx.activity.compose.BackHandler { showCalendar = false }
         PlanCalendarScreen(viewModel, LocalDate.now()) { showCalendar = false }

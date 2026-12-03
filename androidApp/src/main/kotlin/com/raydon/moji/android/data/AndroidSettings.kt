@@ -93,6 +93,10 @@ class AndroidSettings(context: Context) {
     var inkMotionLevel: String
         get() = prefs.getString("inkMotionLevel", "full") ?: "full"
         set(value) { prefs.edit().putString("inkMotionLevel", value).apply() }
+    /** 今天's entry switch, "jot" (随手记) or "todo" (今天要做); this device only, the key iOS uses. */
+    var todayEntryKind: String
+        get() = prefs.getString("moji.today.entryKind", "jot") ?: "jot"
+        set(value) { prefs.edit().putString("moji.today.entryKind", value).apply() }
     var focusMinutes: Int
         get() = prefs.getInt("focusMinutes", 25)
         set(value) { prefs.edit().putInt("focusMinutes", value.coerceIn(1, 120)).apply() }

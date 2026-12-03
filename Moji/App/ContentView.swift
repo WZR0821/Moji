@@ -13,21 +13,27 @@ extension Notification.Name {
 }
 
 enum RootTab: Hashable {
+    case today
     case checklist
     case memos
     case countdowns
     case profile
 
+    /// The app opens on 今天. Debug builds keep opening on 计划 unless
+    /// MOJI_QA_TAB says otherwise, so every older screenshot scenario — none of
+    /// which set a tab — still lands where it was written for.
     static var initialTab: RootTab {
 #if DEBUG
         switch ProcessInfo.processInfo.environment["MOJI_QA_TAB"] {
+        case "today": return .today
         case "memos": return .memos
         case "countdowns": return .countdowns
         case "profile": return .profile
-        default: break
+        default: return .checklist
         }
+#else
+        return .today
 #endif
-        return .checklist
     }
 }
 
@@ -45,6 +51,15 @@ struct ContentView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
+            TodayView(
+                store: store,
+                pomodoro: pomodoro,
+                openTab: { selectedTab = $0 },
+                openPlan: openPlanInChecklist
+            )
+                .tabItem { Label("今天", systemImage: "sun.horizon") }
+                .tag(RootTab.today)
+
             DashboardView(store: store, pomodoro: pomodoro)
                 .tabItem { Label("计划", systemImage: "checklist") }
                 .tag(RootTab.checklist)
@@ -67,6 +82,7 @@ struct ContentView: View {
                 return
             }
             switch url.host {
+            case "today": selectedTab = .today
             case "memos", "notes": selectedTab = .memos
             case "countdowns": selectedTab = .countdowns
             case "profile", "records": selectedTab = .profile
@@ -136,6 +152,15 @@ struct ContentView: View {
 #endif
         .sensoryFeedback(.selection, trigger: selectedTab) { oldValue, newValue in
             hapticsEnabled && oldValue != newValue
+        }
+    }
+
+    /// A plan tapped on 今天 opens in 计划's own editor, the way the widget's
+    /// edit shortcut does.
+    private func openPlanInChecklist(_ id: UUID) {
+        selectedTab = .checklist
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            NotificationCenter.default.post(name: .mojiOpenPlanEditor, object: id)
         }
     }
 

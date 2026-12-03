@@ -44,6 +44,12 @@ class MainActivity : ComponentActivity() {
             intent.getStringExtra("moji_qa_route"))
         if (BuildConfig.DEBUG) clearShareInboxForQa(intent.getStringExtra("moji_qa_route"))
         if (BuildConfig.DEBUG && intent.getBooleanExtra("moji_qa_seed", false)) viewModel.seedVisualQa(intent.getStringExtra("moji_qa_route").orEmpty())
+        // Debug builds open on 计划; the today, today-todo, today-finished, today-typed and today-running
+        // routes open on 今天 (iOS MOJI_QA_TAB=today, MOJI_QA_TODAY=todo|finished|typed|running), with or without seeding.
+        if (BuildConfig.DEBUG) intent.getStringExtra("moji_qa_route")?.takeIf { it == "today" || it.startsWith("today-") }?.let { route ->
+            viewModel.openToday()
+            if (!intent.getBooleanExtra("moji_qa_seed", false)) viewModel.visualQaRoute.value = route
+        }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(0xFFF7F4ED.toInt(), 0xFF11100E.toInt()),
             navigationBarStyle = SystemBarStyle.auto(0xFFF7F4ED.toInt(), 0xFF11100E.toInt()),
@@ -130,6 +136,7 @@ class MainActivity : ComponentActivity() {
         when (intent.data?.host) {
             "pomodoro" -> viewModel.openFocus()
             "plans" -> viewModel.openPlans()
+            "today" -> viewModel.openToday()
             // 说一句添加: the quick-settings tile, the launcher shortcut and the link itself.
             "say" -> viewModel.startSaying()
             // 分享: ShareReceiverActivity has put something into the inbox.

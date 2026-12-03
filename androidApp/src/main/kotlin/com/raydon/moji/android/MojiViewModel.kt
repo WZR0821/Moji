@@ -49,7 +49,12 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
     val message = MutableStateFlow<String?>(null)
     val appearanceMode = MutableStateFlow(app.settings.appearance)
     val settingsRevision = app.settings.revision
-    val selectedTab = MutableStateFlow(0)
+    /**
+     * Tabs by number: 0 计划, 1 备忘, 2 时刻, 3 回顾, 4 今天 (shown first in the bar). The app
+     * opens on 今天; debug builds keep opening on 计划, so every older screenshot route still
+     * lands where it was written for (a `today…` QA route asks for 今天), as iOS MOJI_QA_TAB does.
+     */
+    val selectedTab = MutableStateFlow(if (BuildConfig.DEBUG) 0 else 4)
     val showFocus = MutableStateFlow(false)
     val workflowUndo = MutableStateFlow<PlanWorkflowUndo?>(null)
     private var finishingPomodoro = false
@@ -67,6 +72,60 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
     fun openFocus() { showFocus.value = true; selectedTab.value = 2 }
     fun openPlans() { selectedTab.value = 0 }
     fun openReview() { selectedTab.value = 3 }
+    fun openToday() { selectedTab.value = 4 }
+    fun openMemos() { selectedTab.value = 1 }
+    fun openMoments() { selectedTab.value = 2 }
+
+    // MARK: - 今天
+
+    /** A plan tapped on 今天 opens in 计划's own editor: 计划 takes the id once it is on screen. */
+    val planEditorRequest = MutableStateFlow<String?>(null)
+    fun openPlanEditor(id: String) { selectedTab.value = 0; planEditorRequest.value = id }
+
+    /** What is being written in 今天's field; it outlives a tab switch, as on iOS. */
+    var todayDraft: String = ""
+    /** 今天's rows rise in once per launch, not every time the tab is shown. */
+    val todayEntranceShown = MutableStateFlow(false)
+    private var todayEntranceTimer: Job? = null
+    fun noteTodayShown() {
+        if (todayEntranceShown.value || todayEntranceTimer != null) return
+        todayEntranceTimer = viewModelScope.launch { delay(1_400); todayEntranceShown.value = true }
+    }
+    var todayEntryKind: String
+        get() = app.settings.todayEntryKind
+        set(value) { app.settings.todayEntryKind = value }
+
+    /** 随手记: a new memo holding [text]. */
+    fun addTodayJot(id: String, text: String) = saveOperation(id) {
+        app.repository.saveMemo(TodayRules.jotMemo(id, text, Instant.now()))
+        afterMutation()
+    }
+
+    /** 今天要做: an all-day plan for today, default type, the type's usual length or 25 分钟. */
+    fun addTodayTodo(id: String, text: String) = saveOperation(id) {
+        val category = defaultCategory
+        app.repository.savePlan(TodayRules.todoPlan(id, text, category, LocalDate.now(), ZoneId.systemDefault(), Instant.now(), historyMinutes(category)))
+        afterMutation()
+    }
+
+    /**
+     * The ensō on 今天: a focus at [minutes] (which also becomes the usual focus length, as
+     * iOS applyDuration does) or at the current length, after selecting the focus phase if needed.
+     */
+    fun startTodayFocus(minutes: Int?) {
+        val current = pomodoro.value
+        if (current.running || current.pendingNextPhase != null || finishingPomodoro || startingPomodoro) return
+        if (current.phase != "focus") selectPomodoroPhase("focus")
+        if (minutes != null) {
+            val bounded = minutes.coerceIn(1, 120)
+            app.settings.focusMinutes = bounded
+            val state = pomodoro.value
+            if (state.phase == "focus" && !state.running) app.settings.updatePomodoro(state.copy(
+                remainingSeconds = (bounded * 60 - state.accumulatedSeconds).coerceAtLeast(1),
+                phaseDurationSeconds = bounded * 60, durationIsPlanOwned = false))
+        }
+        startPomodoro()
+    }
 
     /** 说一句添加 (`moji://say`): waiting for the plan page to focus the field and start the microphone. */
     val sayRequested = MutableStateFlow(false)
@@ -229,8 +288,10 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
         afterMutation()
     }
 
-    fun convertMemo(memoId: String, itemId: String?, day: LocalDate, category: String) = launchMutation {
-        app.repository.mutate { state -> PlanWorkflow.convertMemo(state, memoId, itemId, UUID.randomUUID().toString(),
+    fun convertMemo(memoId: String, itemId: String?, day: LocalDate, category: String,
+                    /** The new plan's id; 今天 passes its own so the new row can be drawn in. */
+                    planId: String = UUID.randomUUID().toString()) = launchMutation {
+        app.repository.mutate { state -> PlanWorkflow.convertMemo(state, memoId, itemId, planId,
             day.atStartOfDay(ZoneId.systemDefault()).toInstant().toString(), Instant.now().toString(), category) }
     }
 
@@ -956,6 +1017,28 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
     fun clearMessage() { message.value = null }
 
     val visualQaRoute = MutableStateFlow("")
+    /** Debug screenshots only (today-running): move a running focus's start back, as iOS
+     *  `start(at:)` does for MOJI_QA_TODAY=running, so the ensō shows time gone. */
+    fun qaShiftRunningFocus(seconds: Int) {
+        if (!BuildConfig.DEBUG) return
+        val current = pomodoro.value
+        if (!current.running) return
+        app.settings.updatePomodoro(current.copy(targetEpochMillis = current.targetEpochMillis - seconds * 1000L))
+    }
+    /** Debug screenshots only (today routes): the sample has no memo written today; three short
+     *  ones, newest last written, with the same ids and words as iOS (TodayView.seedQAJots). */
+    fun qaSeedTodayJots() {
+        if (!BuildConfig.DEBUG) return
+        viewModelScope.launch(mutationErrors) {
+            val now = Instant.now()
+            val lines = listOf("取件码 6-2-7108", "周末买：牛奶、鸡蛋、抹布", "想看《置身事内》")
+            lines.forEachIndexed { index, line ->
+                val id = "00001110-0000-4000-8000-%012d".format(index + 1)
+                app.repository.saveMemo(TodayRules.jotMemo(id, line, now.minusSeconds((lines.size - index) * 60L)))
+            }
+            afterMutation()
+        }
+    }
     /** ai-memo-original's memo, the same id as on iOS. */
     val qaOriginalMemoId = "00000309-0000-4000-8000-000000000000"
     fun seedVisualQa(route: String = "") {
@@ -1034,6 +1117,8 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
             resetPomodoro()
             visualQaRoute.value = route
             selectedTab.value = when {
+                // 今天 and its states (iOS MOJI_QA_TAB=today with MOJI_QA_TODAY=todo|finished|typed).
+                route == "today" || route.startsWith("today-") -> 4
                 route.startsWith("ai-memo") -> 1
                 route.startsWith("ai-preparation") -> 2
                 route == "ai" || route.startsWith("ai:") || route.startsWith("ai-reflection") || route == "ai-next-week" || route.startsWith("ai-letter") ||

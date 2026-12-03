@@ -5108,3 +5108,47 @@ final class MojiAI110Tests: XCTestCase {
         XCTAssertEqual(MojiLocalRules.countdownDefaultSymbols, ["hourglass", "seal"])
     }
 }
+
+final class MojiTodayTests: XCTestCase {
+    private func day(_ year: Int, _ month: Int, _ day: Int) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        return calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
+    }
+
+    func testTheLunarLineNamesNewYearsDay() {
+        // 春节 2024, 2025 and 2026.
+        XCTAssertEqual(TodayDateText.lunarText(day(2024, 2, 10)), "正月初一")
+        XCTAssertEqual(TodayDateText.lunarText(day(2025, 1, 29)), "正月初一")
+        XCTAssertEqual(TodayDateText.lunarText(day(2026, 2, 17)), "正月初一")
+        XCTAssertEqual(TodayDateText.lunarText(day(2026, 2, 16)), "腊月廿九")
+    }
+
+    func testLunarMonthAndDayNames() {
+        XCTAssertEqual(TodayDateText.monthName(1), "正月")
+        XCTAssertEqual(TodayDateText.monthName(10), "十月")
+        XCTAssertEqual(TodayDateText.monthName(11), "冬月")
+        XCTAssertEqual(TodayDateText.monthName(12), "腊月")
+        XCTAssertEqual(
+            [1, 10, 11, 19, 20, 21, 29, 30].map(TodayDateText.dayName),
+            ["初一", "初十", "十一", "十九", "二十", "廿一", "廿九", "三十"]
+        )
+    }
+
+    func testTheDateLineLeadsWithTheGregorianDay() {
+        let line = TodayDateText.line(for: day(2026, 12, 3))
+        XCTAssertTrue(line.hasPrefix("12月3日 星期四 · "), line)
+    }
+
+    func testAJotReadsAsItsTitleOrFirstLine() {
+        XCTAssertEqual(TodayText.jot(MemoItem(title: "  标题  ", content: "正文")), "标题")
+        XCTAssertEqual(TodayText.jot(MemoItem(content: "\n  取快递 \n第二行")), "取快递")
+        XCTAssertEqual(
+            TodayText.jot(MemoItem(mode: .checklist, checklistItems: [
+                MemoChecklistItem(text: " "), MemoChecklistItem(text: "牙膏")
+            ])),
+            "牙膏"
+        )
+        XCTAssertEqual(TodayText.jot(MemoItem()), "无标题备忘")
+    }
+}

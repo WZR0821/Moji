@@ -46,6 +46,10 @@ final class PlanNotificationService {
         case .authorized, .provisional, .ephemeral:
             return true
         case .notDetermined:
+#if DEBUG
+            // Seeded screenshot runs: no system alert over the page being photographed.
+            if ProcessInfo.processInfo.environment["MOJI_QA_SEED"] == "1" { return false }
+#endif
             return try await center.requestAuthorization(options: [.alert, .sound, .badge])
         case .denied:
             return false

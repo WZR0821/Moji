@@ -73,7 +73,10 @@ fun MojiApp(
         text = { Text(message.orEmpty().removePrefix("操作未完成：")) },
         confirmButton = { TextButton(onClick = { viewModel.clearMessage() }) { Text("好") } },
     )
+    // Shown 今天 · 计划 · 备忘 · 时刻 · 回顾; the numbers stay the ones widgets, links and the
+    // tile already use, so 今天 is 4 although it comes first.
     val tabs = listOf(
+        Triple("今天", MojiIcon.TabSunHorizon, 4),
         Triple("计划", MojiIcon.TabChecklist, 0),
         Triple("备忘", MojiIcon.TabNote, 1),
         Triple("时刻", MojiIcon.TabTimer, 2),
@@ -130,6 +133,7 @@ fun MojiApp(
                 0 -> PlanScreen(viewModel)
                 1 -> MemoScreen(viewModel)
                 2 -> MomentsScreen(viewModel)
+                4 -> TodayScreen(viewModel)
                 else -> ReviewScreen(viewModel, onExportBackup, onImportBackup, onChooseBackupFolder, onRestoreBackupFolder, onRequestPermissions)
             }
             if (backupBusy) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))

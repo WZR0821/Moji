@@ -416,7 +416,8 @@ struct MemosView: View {
 #endif
 }
 
-private struct MemoEditorView: View {
+/// Also opened from 今天 when a 随手记 is tapped.
+struct MemoEditorView: View {
     @ObservedObject var store: PlanStore
     let memo: MemoItem?
 
