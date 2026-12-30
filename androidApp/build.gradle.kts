@@ -56,8 +56,6 @@ android {
         buildConfig = true
     }
     sourceSets.getByName("main").assets.directories.add("../Moji/Assets.xcassets")
-    // Test the same sample provider against both variants. Never ship it in the app.
-    sourceSets.maybeCreate("testRelease").java.srcDir("src/debug/kotlin")
     // Visual QA can point the debug fixture at a copy shifted to the capture day.
     sourceSets.getByName("debug").assets.directories.add(
         providers.gradleProperty("mojiQaFixtures").getOrElse("../Scripts/fixtures")
