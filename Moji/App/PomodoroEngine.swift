@@ -270,6 +270,7 @@ final class PomodoroEngine: ObservableObject {
     }
 
     func start(at date: Date = Date()) {
+        guard store.countUp == nil else { return }
         if isAwaitingHandoff {
             // Pressing play on the finished screen means "go on to the next one".
             continueToNextPhase(startImmediately: true)

@@ -13,10 +13,11 @@ import xml.etree.ElementTree as ET
 from PIL import Image, ImageDraw, ImageStat
 
 ROOT = Path(__file__).resolve().parents[1]
-ADB = "/Users/Shared/JerreaderAndroidSdk/platform-tools/adb"
-SIM = "4DB16103-3C6C-4FCB-A567-142F58531965"
-SERIAL = "emulator-5554"
-ENV = dict(os.environ, DEVELOPER_DIR="/Users/raydon/Downloads/Xcode.app/Contents/Developer")
+SDK = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+ADB = str(Path(SDK) / "platform-tools" / "adb") if SDK else "adb"
+SIM = os.environ.get("MOJI_IOS_UDID")
+SERIAL = "emulator-5590"
+ENV = dict(os.environ, DEVELOPER_DIR=str(Path.home() / "Downloads/Xcode-26.3.app/Contents/Developer"))
 ROUTES = ["plans", "plan-expanded", "plan-completed", "plan-editor", "plan-copy", "library", "templates", "memo", "memo-note", "memo-checklist", "memo-convert", "moments", "moment-past", "moment-editor", "focus", "review", "review-week", "review-month", "review-records", "record-editor", "record-untimed", "goal", "reflection", "next-week", "settings"]
 
 IOS_ROUTE_TEXT = {
@@ -125,8 +126,12 @@ if __name__ == "__main__":
     parser.add_argument("--ocr-tool", type=Path, help="Optional compiled Scripts/qa_ocr.swift on macOS")
     parser.add_argument("--fixture", type=Path, default=ROOT / "Scripts/fixtures/workflow-1.6.json",
                         help="iOS fixture; use the same shifted copy the Android debug build bundled")
+    parser.add_argument("--udid", default=SIM, help="Approved iOS simulator UDID (or MOJI_IOS_UDID)")
     parser.add_argument("--serial", default=SERIAL, help="adb serial of the Android emulator")
     args = parser.parse_args()
+    SIM = args.udid
+    if args.platform in ["ios", "both"] and not SIM:
+        parser.error("Set --udid or MOJI_IOS_UDID for the approved iOS simulator.")
     SERIAL = args.serial
     output = args.output
     output.mkdir(parents=True, exist_ok=True)

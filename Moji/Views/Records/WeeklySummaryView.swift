@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 
 struct WeeklySummaryView: View {
@@ -8,20 +7,6 @@ struct WeeklySummaryView: View {
 
     private var summary: WeekSummary {
         WeeklyAnalytics.summary(records: records, containing: anchorDate)
-    }
-
-    private var chartValues: [WeekChartValue] {
-        summary.days.flatMap { day in
-            [
-                WeekChartValue(date: day.date, category: .study, minutes: day.studyMinutes),
-                WeekChartValue(date: day.date, category: .work, minutes: day.workMinutes),
-                WeekChartValue(
-                    date: day.date,
-                    category: .customSummary,
-                    minutes: day.customMinutes
-                )
-            ]
-        }
     }
 
     private var checkInSummary: CheckInWeekSummary {
@@ -66,49 +51,16 @@ struct WeeklySummaryView: View {
                 )
             }
 
-            Chart(chartValues) { value in
-                BarMark(
-                    x: .value("日期", value.date, unit: .day),
-                    y: .value("分钟", value.minutes)
-                )
-                .foregroundStyle(by: .value("类型", value.category.displayName))
-                .cornerRadius(4)
+            ForEach(summary.days, id: \.date) { day in
+                DailyMinutesRow(date: day.date, study: day.studyMinutes, work: day.workMinutes, other: day.customMinutes)
             }
-            .chartForegroundStyleScale([
-                RecordCategory.study.displayName: RecordCategory.study.color,
-                RecordCategory.work.displayName: RecordCategory.work.color,
-                RecordCategory.customSummary.displayName: RecordCategory.customSummary.color
-            ])
-            .chartXAxis {
-                AxisMarks(values: summary.days.map(\.date)) { value in
-                    AxisValueLabel(
-                        format: .dateTime.weekday(.narrow),
-                        centered: true
-                    )
-                    AxisTick().foregroundStyle(.clear)
-                    AxisGridLine().foregroundStyle(.clear)
-                }
-            }
-            .chartYAxis {
-                AxisMarks(position: .leading) { value in
-                    AxisGridLine().foregroundStyle(Color.secondary.opacity(0.15))
-                    AxisValueLabel {
-                        if let minutes = value.as(Int.self) {
-                            Text(DurationText.compact(minutes: minutes))
-                        }
-                    }
-                }
-            }
-            .frame(height: 180)
-            .animation(.easeInOut(duration: 0.35), value: anchorDate)
-
             HStack(spacing: 12) {
                 summaryLegend(category: .study, minutes: summary.studyMinutes)
                 summaryLegend(category: .work, minutes: summary.workMinutes)
                 summaryLegend(category: .customSummary, minutes: summary.customMinutes)
             }
         }
-        .planCard()
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var weekNavigation: some View {
@@ -201,17 +153,8 @@ struct WeeklySummaryView: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(10)
-        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.vertical, 6)
     }
-}
-
-private struct WeekChartValue: Identifiable {
-    let date: Date
-    let category: RecordCategory
-    let minutes: Int
-
-    var id: String { "\(date.timeIntervalSince1970)-\(category.rawValue)" }
 }
 
 struct MonthlySummaryView: View {
@@ -239,20 +182,6 @@ struct MonthlySummaryView: View {
         return Array(repeating: nil, count: leadingEmptyCount) + summary.days.map(Optional.some)
     }
 
-    private var chartValues: [MonthChartValue] {
-        summary.days.flatMap { day in
-            [
-                MonthChartValue(date: day.date, category: .study, minutes: day.studyMinutes),
-                MonthChartValue(date: day.date, category: .work, minutes: day.workMinutes),
-                MonthChartValue(
-                    date: day.date,
-                    category: .customSummary,
-                    minutes: day.customMinutes
-                )
-            ]
-        }
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 17) {
             monthNavigation
@@ -275,36 +204,18 @@ struct MonthlySummaryView: View {
             heatmap
             planActualComparison
 
-            Chart(chartValues) { value in
-                BarMark(
-                    x: .value("日期", value.date, unit: .day),
-                    y: .value("分钟", value.minutes)
-                )
-                .foregroundStyle(by: .value("类型", value.category.displayName))
+            DisclosureGroup("每日明细") {
+            ForEach(summary.days, id: \.date) { day in
+                DailyMinutesRow(date: day.date, study: day.studyMinutes, work: day.workMinutes, other: day.customMinutes)
             }
-            .chartForegroundStyleScale([
-                RecordCategory.study.displayName: RecordCategory.study.color,
-                RecordCategory.work.displayName: RecordCategory.work.color,
-                RecordCategory.customSummary.displayName: RecordCategory.customSummary.color
-            ])
-            .chartXAxis {
-                AxisMarks(values: .stride(by: .day, count: 7)) { value in
-                    AxisValueLabel(format: .dateTime.day(), centered: true)
-                    AxisTick().foregroundStyle(.clear)
-                    AxisGridLine().foregroundStyle(.clear)
-                }
             }
-            .chartYAxis(.hidden)
-            .frame(height: 118)
-            .animation(.easeInOut(duration: 0.35), value: anchorDate)
-
             HStack(spacing: 12) {
                 categoryTotal(.study, minutes: summary.studyMinutes)
                 categoryTotal(.work, minutes: summary.workMinutes)
                 categoryTotal(.customSummary, minutes: summary.customMinutes)
             }
         }
-        .planCard()
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var monthNavigation: some View {
@@ -473,10 +384,24 @@ struct MonthlySummaryView: View {
     }
 }
 
-private struct MonthChartValue: Identifiable {
+private struct DailyMinutesRow: View {
     let date: Date
-    let category: RecordCategory
-    let minutes: Int
+    let study: Int
+    let work: Int
+    let other: Int
 
-    var id: String { "\(date.timeIntervalSince1970)-\(category.rawValue)" }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text(date.formatted(.dateTime.month(.defaultDigits).day().weekday()))
+                Spacer()
+                Text(DurationText.compact(minutes: study + work + other))
+            }.font(.subheadline.weight(.medium))
+            if study + work + other > 0 {
+                Text("学习 \(study) 分　工作 \(work) 分　其他 \(other) 分")
+                    .font(.footnote).foregroundStyle(Color.planSecondary)
+            }
+            Divider()
+        }.monospacedDigit()
+    }
 }

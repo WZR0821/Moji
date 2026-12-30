@@ -1,6 +1,7 @@
 """Small interaction smoke check on the disposable Android emulator, never a phone."""
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -9,7 +10,8 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build/1.6.0-qa/manual"
-ADB = "/Users/Shared/JerreaderAndroidSdk/platform-tools/adb"
+SDK = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+ADB = str(Path(SDK) / "platform-tools" / "adb") if SDK else "adb"
 SERIAL = "emulator-5554"
 PACKAGE = "com.raydon.moji.android"
 ORIGINAL = "整理 1.6.0 发布说明"

@@ -74,9 +74,13 @@ object QuickEntryParser {
      */
     fun title(text: String, tokens: List<QuickEntryToken>, adopted: Set<String>): String {
         val clean = text.trim()
+        // An implicit 今天 belongs to the adjacent adopted time, never to a plain memo.
+        val todayPrefix = tokens.firstOrNull { it.kind == QuickEntryToken.Kind.Time && it.id in adopted }
+            ?.span?.start?.let { Regex("""(?:今天|今日)\s*$""").find(text.take(it))?.range }
         val kept = StringBuilder()
         var removed = false
         for (index in text.indices) {
+            if (todayPrefix != null && index in todayPrefix) continue
             val covering = tokens.filter { token -> token.span?.let { index in it } == true }
             if (covering.isNotEmpty() && covering.all { it.id in adopted }) removed = true else kept.append(text[index])
         }

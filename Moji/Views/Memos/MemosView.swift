@@ -853,7 +853,7 @@ struct MemoEditorView: View {
         textBeforeChecklistDraft = nil
         if mode == .note {
             let parsedItems = content.components(separatedBy: .newlines)
-                .compactMap(parsedChecklistItem(from:))
+                .compactMap(MemoTextRules.parsedChecklistItem(from:))
             checklistItems = parsedItems.isEmpty ? [MemoChecklistItem()] : parsedItems
             content = ""
             mode = .checklist
@@ -868,29 +868,6 @@ struct MemoEditorView: View {
             focusedChecklistItemID = nil
             mode = .note
         }
-    }
-
-    private func parsedChecklistItem(from rawLine: String) -> MemoChecklistItem? {
-        var line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !line.isEmpty else { return nil }
-
-        let completedPrefixes = ["- [x] ", "- [X] ", "☑︎ ", "☑ ", "✓ ", "✔ "]
-        for prefix in completedPrefixes where line.hasPrefix(prefix) {
-            line.removeFirst(prefix.count)
-            return MemoChecklistItem(
-                text: line.trimmingCharacters(in: .whitespacesAndNewlines),
-                isCompleted: true
-            )
-        }
-
-        let openPrefixes = ["- [ ] ", "☐ ", "○ ", "• "]
-        for prefix in openPrefixes where line.hasPrefix(prefix) {
-            line.removeFirst(prefix.count)
-            break
-        }
-        return MemoChecklistItem(
-            text: line.trimmingCharacters(in: .whitespacesAndNewlines)
-        )
     }
 
     private func addChecklistItem(after itemID: UUID? = nil) {

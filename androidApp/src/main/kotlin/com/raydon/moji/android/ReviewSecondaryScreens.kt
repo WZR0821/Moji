@@ -1,5 +1,7 @@
 package com.raydon.moji.android
 
+import com.raydon.moji.android.ai.tryChange
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.clickable
@@ -63,27 +65,53 @@ import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
 @Composable
-fun ReviewSecondaryDialog(route: String, viewModel: MojiViewModel, onDismiss: () -> Unit) {
+fun ReviewSecondaryDialog(route: String, viewModel: MojiViewModel, anchor: LocalDate = LocalDate.now(), onDismiss: () -> Unit) {
     val snapshot by viewModel.snapshot.collectAsStateWithLifecycle()
+    var letters by remember { mutableStateOf(false) }
+    var letter by remember { mutableStateOf<com.raydon.moji.android.ai.WeeklyLetter?>(null) }
     var recordEditor by remember { mutableStateOf<TimeRecord?>(null) }
     var showRecordEditor by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         MojiScreen {
             Column(Modifier.fillMaxSize()) {
                 MojiSheetBar(
-                    when (route) { "weekly" -> "周总结"; "monthly" -> "月总结"; else -> "时间记录" },
-                    // iOS shows these sheets without a leading button; system back dismisses.
-                    "",
+                    when (route) {
+                        "trend" -> "每日趋势"
+                        "goals" -> "周目标"
+                        "draft" -> "下周草稿"
+                        "letter" -> "给自己的信"
+                        "weekly" -> "周总结"
+                        "monthly" -> "月总结"
+                        else -> "时间记录"
+                    },
+                    "完成",
                     if (route == "records") "+" else "",
                     onDismiss,
                     { if (route == "records") { recordEditor = null; showRecordEditor = true } },
                 )
                 when (route) {
-                    "weekly" -> WeeklySummaryContent(snapshot.checkInItems, snapshot.records, viewModel)
-                    "monthly" -> MonthlySummaryContent(snapshot.checkInItems, snapshot.records)
+                    "weekly", "trend" -> WeeklySummaryContent(snapshot.checkInItems, snapshot.records, viewModel, anchor, route == "weekly") { letters = true }
+                    "goals", "draft", "letter" -> LazyColumn(Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        item { Text(com.raydon.moji.android.ai.AIWeeklyLetter.rangeText(anchor),fontWeight=FontWeight.SemiBold) }
+                        if (route == "letter") {
+                            item { ReviewLetter(viewModel,anchor) }
+                            item { Text("往期来信  ›",Modifier.fillMaxWidth().clickable { letters = true }.padding(vertical=14.dp)) }
+                        } else item { WorkflowWeekSection(viewModel, anchor, route) }
+                    }
+                    "monthly" -> MonthlySummaryContent(snapshot.checkInItems, snapshot.records, anchor)
                     else -> RecordsContent(snapshot.records, { recordEditor = it; showRecordEditor = true }, viewModel::deleteRecord)
                 }
             }
+        }
+    }
+    if (letters) {
+        fun back() { if (letter != null) letter = null else letters = false }
+        Dialog(onDismissRequest = ::back, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            val opened = letter
+            if (opened == null) WeeklyLetterArchivePage("周回顾", ::back) { letter = it }
+            else WeeklyLetterDetailPage(opened, "往期来信", ::back)
         }
     }
     if (showRecordEditor) RecordEditorScreenDialog(recordEditor, viewModel) { showRecordEditor = false; recordEditor = null }
@@ -97,9 +125,9 @@ private fun fullDuration(minutes: Long): String = when {
 private fun estimated(item: com.raydon.moji.core.CheckInItem) = if (item.plannedDurationEnabled ?: ((item.scheduleKind ?: "exactTime") == "exactTime" && item.detailsConfigured != false)) item.plannedMinutes else 0
 
 @Composable
-private fun WeeklySummaryContent(plans: List<com.raydon.moji.core.CheckInItem>, records: List<TimeRecord>, viewModel: MojiViewModel) {
+private fun WeeklySummaryContent(plans: List<com.raydon.moji.core.CheckInItem>, records: List<TimeRecord>, viewModel: MojiViewModel, anchor: LocalDate, showAll: Boolean, onLetters: () -> Unit) {
     val current = workflowWeek(LocalDate.now())
-    var week by remember { mutableStateOf(current) }
+    var week by remember(anchor) { mutableStateOf(workflowWeek(anchor)) }
     val weekPlans = plans.filter { it.kind == "planned" && Instant.parse(it.scheduledStart).atZone(ZoneId.systemDefault()).toLocalDate() in week..week.plusDays(6) }
     val minutes = com.raydon.moji.android.data.LocalRules.minutes(records, week, week.plusDays(7))
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -113,7 +141,6 @@ private fun WeeklySummaryContent(plans: List<com.raydon.moji.core.CheckInItem>, 
     }
     LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
-            com.raydon.moji.ui.InkCard {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     SummaryNavigation("周总结", "${week.monthValue}月${week.dayOfMonth}日 – ${week.plusDays(6).monthValue}月${week.plusDays(6).dayOfMonth}日", week < current, { week = week.minusWeeks(1) }, { week = week.plusWeeks(1) })
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
@@ -124,26 +151,29 @@ private fun WeeklySummaryContent(plans: List<com.raydon.moji.core.CheckInItem>, 
                         WeeklyMetric("${weekPlans.count { it.status == "completed" }}/${weekPlans.size}", "完成计划", { CheckCircleFillIcon() }, Modifier.weight(1f))
                         WeeklyMetric(durationText(weekPlans.sumOf(::estimated).toLong()), "计划时间", { MojiLineIcon(MojiIcon.CalendarFill, 22.dp) }, Modifier.weight(1f))
                     }
-                    SummaryChart(records, week, 7)
+                    DailyMinutesRows(records, week, 7)
                     SummaryLegend(records, week, week.plusDays(7))
                 }
-            }
         }
-        item { WorkflowWeekSection(viewModel, week) }
+        if (showAll) {
+            item { ReviewLetter(viewModel,week) }
+            item { androidx.compose.material3.TextButton(onClick = onLetters) { Text("往期来信  ›") } }
+        }
+        item { HorizontalDivider() }
+        item { WorkflowWeekSection(viewModel, week, if (showAll) null else "trend") }
     }
 }
 
 @Composable
-private fun MonthlySummaryContent(plans: List<com.raydon.moji.core.CheckInItem>, records: List<TimeRecord>) {
+private fun MonthlySummaryContent(plans: List<com.raydon.moji.core.CheckInItem>, records: List<TimeRecord>, anchor: LocalDate) {
     val current = LocalDate.now().withDayOfMonth(1)
-    var month by remember { mutableStateOf(current) }
+    var month by remember(anchor) { mutableStateOf(anchor.withDayOfMonth(1)) }
     val monthPlans = plans.filter { it.kind == "planned" && Instant.parse(it.scheduledStart).atZone(ZoneId.systemDefault()).toLocalDate() in month..month.plusMonths(1).minusDays(1) }
     val minutes = com.raydon.moji.android.data.LocalRules.minutes(records, month, month.plusMonths(1))
     val planned = monthPlans.sumOf(::estimated).toLong()
     val completed = monthPlans.count { it.status == "completed" }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)) {
         item {
-            com.raydon.moji.ui.InkCard {
                 Column(verticalArrangement = Arrangement.spacedBy(17.dp)) {
                     SummaryNavigation("月总结", month.format(DateTimeFormatter.ofPattern("yyyy年M月")), month < current, { month = month.minusMonths(1) }, { month = month.plusMonths(1) })
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -156,10 +186,9 @@ private fun MonthlySummaryContent(plans: List<com.raydon.moji.core.CheckInItem>,
                         ComparisonRow("计划", planned, maxOf(planned, minutes), 0.5f)
                         ComparisonRow("实际", minutes, maxOf(planned, minutes), 0.88f)
                     }
-                    SummaryChart(records, month, month.lengthOfMonth())
+                    DailyMinutesRows(records, month, month.lengthOfMonth())
                     SummaryLegend(records, month, month.plusMonths(1), compact = true)
                 }
-            }
         }
     }
 }
@@ -182,90 +211,29 @@ private fun SummaryNavigation(title: String, subtitle: String, canNext: Boolean,
 }
 
 @Composable
-private fun SummaryChart(records: List<TimeRecord>, start: LocalDate, days: Int) {
-    val groups = listOf(records.filter { it.category == "study" }, records.filter { it.category == "work" }, records.filter { it.category !in listOf("study", "work") })
-    val values = (0 until days).map { offset -> groups.map { com.raydon.moji.android.data.LocalRules.minutes(it, start.plusDays(offset.toLong()), start.plusDays(offset + 1L)) } }
-    val maximum = values.maxOf { it.sum() }.coerceAtLeast(1)
-    val week = days == 7
-    // The weekly chart rounds its domain to the axis ticks; the monthly chart (hidden y axis) scales to its tallest day, as Swift Charts does.
-    val scale = if (!week || maximum <= 1) maximum else kotlin.math.ceil(maximum / 25.0).toLong() * 25
-    val colors = chartColors()
-    val labelColor = iosSecondaryLabel
-    val gridColor = labelColor.copy(alpha = labelColor.alpha * 0.15f)
-    // Swift Charts frame: 180 / 118 pt in total, of which 35.3 pt below the plot hold the x labels and the legend.
-    Column(Modifier.fillMaxWidth().height(if (week) 180.dp else 118.dp)) {
-        Row(Modifier.fillMaxWidth().height(if (week) 144.7.dp else 82.7.dp)) {
-            if (week) ChartYAxis((4 downTo 0).map { durationText(scale * it / 4) }, labelColor)
-            androidx.compose.foundation.Canvas(Modifier.fillMaxHeight().weight(1f)) {
-                if (week) for (line in 0..4) {
-                    val y = (kotlin.math.round(size.height * line / 4f - 0.5f) + 0.5f).coerceIn(0.5f, size.height - 0.5f)
-                    drawLine(gridColor, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 1f)
-                }
-                val slot = size.width / days
-                val barWidth = slot * 0.705f
-                val radius = if (week) 4.dp.toPx() else 0f
-                values.forEachIndexed { index, segments ->
-                    val left = slot * index + (slot - barWidth) / 2
-                    val topCategory = segments.indexOfLast { it > 0 }
-                    var bottom = size.height
-                    segments.forEachIndexed { category, value ->
-                        val height = size.height * value / scale
-                        if (height > 0f) {
-                            val top = bottom - height
-                            // A stacked BarMark keeps square joins; only the top of the stack is rounded.
-                            if (category == topCategory && radius > 0f) {
-                                val r = androidx.compose.ui.geometry.CornerRadius(minOf(radius, barWidth / 2, height))
-                                drawPath(androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(left, top, left + barWidth, bottom, topLeftCornerRadius = r, topRightCornerRadius = r)) }, colors[category])
-                            } else drawRect(colors[category], androidx.compose.ui.geometry.Offset(left, top), androidx.compose.ui.geometry.Size(barWidth, height))
-                            bottom = top
-                        }
-                    }
-                }
-            }
-        }
-        // Week: one label per day; month: AxisMarks(stride 7 days, centered) puts each label mid-interval and drops one past the end.
-        val xLabels = if (week) (0 until 7).map { "一二三四五六日"[it].toString() to (it + 0.5f) / 7f }
-            else (0 until days step 7).filter { it + 3.5f <= days }.map { "${it + 1}日" to (it + 3.5f) / days }
-        ChartXAxis(xLabels, labelColor, Modifier.fillMaxWidth().padding(start = if (week) 50.dp else 0.dp, top = 3.5.dp))
-        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            listOf("学习", "工作", "其他").forEachIndexed { index, label ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Box(Modifier.size(8.dp).background(colors[index], CircleShape))
-                    Text(label, fontSize = 11.sp, color = labelColor)
-                }
-            }
+private fun DailyMinutesRows(records: List<TimeRecord>, start: LocalDate, days: Int) {
+    var open by remember(start) { mutableStateOf(days == 7) }
+    if (days != 7) Text(if (open) "收起每日明细" else "每日明细  ›",
+        Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 10.dp))
+    if (!open) return
+    val values = remember(records, start, days) {
+        val groups = listOf(records.filter { it.category == "study" }, records.filter { it.category == "work" },
+            records.filter { it.category !in listOf("study","work") })
+        (0 until days).map { offset ->
+            val date = start.plusDays(offset.toLong())
+            groups.map { com.raydon.moji.android.data.LocalRules.minutes(it,date,date.plusDays(1)) }
         }
     }
-}
-
-/** Leading y axis: 50 pt wide, labels right-aligned 4.5 pt before the plot and centred on their gridlines. */
-@Composable
-private fun ChartYAxis(labels: List<String>, color: Color) {
-    androidx.compose.ui.layout.Layout(
-        content = { labels.forEach { Text(it, fontSize = 11.sp, color = color, maxLines = 1, softWrap = false) } },
-        modifier = Modifier.width(50.dp).fillMaxHeight(),
-    ) { measurables, constraints ->
-        val placeables = measurables.map { it.measure(androidx.compose.ui.unit.Constraints()) }
-        val gap = 4.5.dp.roundToPx()
-        layout(constraints.maxWidth, constraints.maxHeight) {
-            placeables.forEachIndexed { index, placeable ->
-                val y = constraints.maxHeight * index / (placeables.size - 1).coerceAtLeast(1)
-                placeable.place(constraints.maxWidth - gap - placeable.width, y - placeable.height / 2)
+    Column(Modifier.fillMaxWidth(), verticalArrangement=Arrangement.spacedBy(7.dp)) {
+        values.forEachIndexed { i, row ->
+            val d = start.plusDays(i.toLong())
+            Row(Modifier.fillMaxWidth()) {
+                Text(d.mojiShort()+" 周"+d.mojiWeekday(),Modifier.weight(1f),fontSize=15.sp)
+                Text(durationText(row.sum()),fontSize=15.sp)
             }
-        }
-    }
-}
-
-/** X axis labels centred at fractions of the plot width. */
-@Composable
-private fun ChartXAxis(labels: List<Pair<String, Float>>, color: Color, modifier: Modifier) {
-    androidx.compose.ui.layout.Layout(
-        content = { labels.forEach { Text(it.first, fontSize = 11.sp, color = color, maxLines = 1, softWrap = false) } },
-        modifier = modifier,
-    ) { measurables, constraints ->
-        val placeables = measurables.map { it.measure(androidx.compose.ui.unit.Constraints()) }
-        layout(constraints.maxWidth, placeables.maxOfOrNull { it.height } ?: 0) {
-            placeables.forEachIndexed { index, placeable -> placeable.place((constraints.maxWidth * labels[index].second).toInt() - placeable.width / 2, 0) }
+            if (row.sum() > 0L) Text("学习 ${row[0]} 分　工作 ${row[1]} 分　其他 ${row[2]} 分",
+                color=iosSecondaryLabel,fontSize=13.sp)
+            HorizontalDivider()
         }
     }
 }
@@ -291,7 +259,7 @@ private fun SummaryLegend(records: List<TimeRecord>, from: LocalDate, until: Loc
 
 @Composable
 private fun WeeklyMetric(value: String, label: String, icon: @Composable () -> Unit, modifier: Modifier) {
-    Row(modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f), RoundedCornerShape(12.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(modifier.padding(vertical=6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         // A 20 pt symbol slot: checkmark.circle.fill is 17 pt, calendar 16.6 × 15.3 pt.
         Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) { Box(Modifier.requiredSize(22.dp), contentAlignment = Alignment.Center) { icon() } }
         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) { Text(value, fontSize = 15.sp, fontWeight = FontWeight.Bold); Text(label, fontSize = 11.sp, color = iosSecondaryLabel) }
@@ -403,17 +371,21 @@ private fun RecordListRow(record: TimeRecord, onEdit: (TimeRecord) -> Unit, onDe
     }
             DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem(text = { Text("编辑") }, onClick = { menu = false; onEdit(record) })
-                DropdownMenuItem(text = { Text("删除", color = mojiVermilion) }, onClick = { menu = false; onDelete(record.id) })
+                DropdownMenuItem(text = { Text("删除", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; onDelete(record.id) })
             }
     }
 }
 
 @Composable
-fun RecordEditorScreenDialog(existing: TimeRecord?, viewModel: MojiViewModel, onDismiss: () -> Unit) {
+fun RecordEditorScreenDialog(existing: TimeRecord?, viewModel: MojiViewModel, initialDay: LocalDate? = null, onDismiss: () -> Unit) {
     val zone = ZoneId.systemDefault()
     val oldStart = existing?.let { Instant.parse(it.startDate).atZone(zone) }
     val oldEnd = existing?.let { Instant.parse(it.endDate).atZone(zone) }
-    val now = java.time.LocalDateTime.now().withSecond(0).withNano(0)
+    val now = remember(initialDay) {
+        val clock = java.time.LocalDateTime.now().withSecond(0).withNano(0)
+        if (initialDay == null || initialDay == clock.toLocalDate() && clock.hour > 0) clock
+        else initialDay.atTime(10, 0)
+    }
     val draftId = remember(existing?.id) { existing?.id ?: java.util.UUID.randomUUID().toString() }
     var title by remember(existing?.id) { mutableStateOf(existing?.title ?: "") }
     var note by remember(existing?.id) { mutableStateOf(existing?.note ?: "") }
@@ -477,6 +449,42 @@ fun RecordEditorScreenDialog(existing: TimeRecord?, viewModel: MojiViewModel, on
     }
     if (deleting && existing != null) androidx.compose.material3.AlertDialog(onDismissRequest = { deleting = false }, title = { Text("删除记录？") },
         text = { Text(if (existing.checkInItemID == null) "记录会从日历和总结中删除，此操作无法撤销。" else "记录会被删除，对应计划会恢复为未完成，此操作无法撤销。") },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = { viewModel.deleteRecord(existing.id); onDismiss() }) { Text("删除", color = mojiVermilion) } },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { viewModel.deleteRecord(existing.id); onDismiss() }) { Text("删除", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { androidx.compose.material3.TextButton(onClick = { deleting = false }) { Text("取消") } })
+}
+
+@Composable
+private fun ReviewLetter(vm: MojiViewModel, week: LocalDate) {
+    val ai = com.raydon.moji.android.ai.AISettingsStore.shared
+    val settings by ai.settings.collectAsStateWithLifecycle()
+    val store = com.raydon.moji.android.ai.AIWeeklyLetterState.shared
+    val letters by store.letters.collectAsStateWithLifecycle()
+    val hidden by store.dismissedWeek.collectAsStateWithLifecycle()
+    val snapshot by vm.snapshot.collectAsStateWithLifecycle()
+    val letter = letters.firstOrNull { it.week == week.toString() }
+    var reflect by remember(week) { mutableStateOf(false) }
+    var next by remember(week) { mutableStateOf(false) }
+    if (rememberAIReady()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically) {
+            Text("本周来信")
+            Spacer(Modifier.weight(1f))
+            androidx.compose.material3.Switch(settings.weeklyLetter, { value ->
+                ai.tryChange { it.copy(weeklyLetter=value) }?.let { vm.message.value=it }
+                com.raydon.moji.android.ai.AIWeeklyLetterState.reschedule()
+            })
+        }
+        if (settings.weeklyLetter && letter != null && hidden != letter.week) {
+            val facts = com.raydon.moji.android.ai.AIWeeklyLetter.facts(snapshot.checkInItems,snapshot.records,week)
+            WeeklyLetterCard(
+                range = com.raydon.moji.android.ai.AIWeeklyLetter.rangeText(week),
+                content = WeeklyLetterContent.Letter(letter,com.raydon.moji.android.ai.AIWeeklyLetter.factsLine(facts)),
+                putIntoReflection = { reflect=true },
+                draftNextWeek = if(com.raydon.moji.android.ai.AIDrafting.offersNextWeek(week,LocalDate.now())) { { next=true } } else null,
+                dismiss = { store.dismiss(week) },
+            )
+        }
+    }
+    if (reflect && letter != null) WeeklyReflectionDialog(vm,week,snapshot.weeklyReflections.firstOrNull{it.weekStart==letter.week},
+        com.raydon.moji.android.ai.AIWeeklyLetter.reflectionDraft(letter)) { reflect=false }
+    if (next) NextWeekDraftSheet(vm,week) { next=false }
 }

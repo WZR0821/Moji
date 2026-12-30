@@ -38,7 +38,7 @@ struct PomodoroLiveActivity: Widget {
             )
             .activityBackgroundTint(Color.planBackground)
             .activitySystemActionForegroundColor(Color.planPrimary)
-            .widgetURL(URL(string: "moji://countdowns"))
+            .widgetURL(URL(string: "moji://pomodoro"))
         } dynamicIsland: { context in
             let phase = PomodoroLivePhase(state: context.state, isStale: context.isStale)
             return DynamicIsland {
@@ -115,7 +115,7 @@ struct PomodoroLiveActivity: Widget {
                 InkPhaseMark(state: context.state)
                     .padding(2)
             }
-            .widgetURL(URL(string: "moji://countdowns"))
+            .widgetURL(URL(string: "moji://pomodoro"))
             .keylineTint(Color.planPrimary)
         }
         // Renders a purpose-built card in the Apple Watch Smart Stack. Controls

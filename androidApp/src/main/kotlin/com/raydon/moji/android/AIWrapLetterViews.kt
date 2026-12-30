@@ -86,17 +86,17 @@ import java.util.Locale
 // MARK: - 留痕
 
 /**
- * A plan's small line with 墨记's mark after it in vermilion:
+ * A plan's small line with 墨记's mark after it:
  * 「11月23日 · 工作 · 墨记拆自「准备季度汇报」」. Without a mark the line is as it was.
  */
 @Composable
 internal fun withOriginMark(line: String, origin: String?): AnnotatedString {
-    val vermilion = mojiVermilion
+    val annotationInk = MaterialTheme.colorScheme.onSurface
     return buildAnnotatedString {
         append(line)
         if (!origin.isNullOrEmpty()) {
             if (line.isNotEmpty()) append(" · ")
-            withStyle(SpanStyle(color = vermilion)) { append(AIWriteText.mark(origin)) }
+            withStyle(SpanStyle(color = annotationInk)) { append(AIWriteText.mark(origin)) }
         }
     }
 }
@@ -143,7 +143,7 @@ fun EveningWrapCard(
     ) {
         Row(Modifier.fillMaxWidth().heightIn(min = if (showsClose) 30.dp else 0.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             DraftSeal(18)
-            Text("收尾", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = mojiVermilion)
+            Text("收尾", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.weight(1f))
             if (showsClose) Box(
                 Modifier.size(32.dp, 30.dp)
@@ -174,14 +174,14 @@ fun EveningWrapCard(
         if (writesCount > 0) Box(
             Modifier.heightIn(min = 26.dp).then(if (openWrites != null) Modifier.clickable(role = Role.Button, onClick = openWrites) else Modifier),
             contentAlignment = Alignment.CenterStart,
-        ) { Text("今天墨记替你整理了 $writesCount 处 ›", fontSize = 12.sp, color = mojiVermilion) }
+        ) { Text("今天墨记替你整理了 $writesCount 处 ›", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface) }
     }
 }
 
 @Composable
 private fun EveningWrapRowView(row: EveningWrapRow, isEditing: Boolean, choose: ((String, WrapAction) -> Unit)?) {
     val secondary = MaterialTheme.colorScheme.secondary
-    val vermilion = mojiVermilion
+    val annotationInk = MaterialTheme.colorScheme.onSurface
     Column(if (isEditing) Modifier else Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(1.dp)) {
         Text(AIDailyBrief.shortTitle(row.title), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -195,8 +195,8 @@ private fun EveningWrapRowView(row: EveningWrapRow, isEditing: Boolean, choose: 
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
-                        Text(row.action.title, Modifier.clearAndSetSemantics {}, fontSize = 12.sp, color = vermilion, maxLines = 1)
-                        WrapMenuChevron(vermilion)
+                        Text(row.action.title, Modifier.clearAndSetSemantics {}, fontSize = 12.sp, color = annotationInk, maxLines = 1)
+                        WrapMenuChevron(annotationInk)
                     }
                     DropdownMenu(open, { open = false }) {
                         for (action in WrapAction.entries) DropdownMenuItem(
@@ -210,7 +210,7 @@ private fun EveningWrapRowView(row: EveningWrapRow, isEditing: Boolean, choose: 
         } else {
             Text(
                 buildAnnotatedString {
-                    withStyle(SpanStyle(color = vermilion)) { append(row.action.title) }
+                    withStyle(SpanStyle(color = annotationInk)) { append(row.action.title) }
                     row.note?.let { note -> withStyle(SpanStyle(color = secondary)) { append(" · $note") } }
                 },
                 fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -313,7 +313,7 @@ private fun AIWriteRow(entry: AIWriteEntry, zone: ZoneId, undo: () -> Unit) {
                 Modifier.alignByBaseline().widthIn(min = 44.dp).heightIn(min = 32.dp).clickable(role = Role.Button, onClick = undo)
                     .semantics { contentDescription = "撤销：${entry.summary}" },
                 contentAlignment = Alignment.Center,
-            ) { Text("撤销", Modifier.clearAndSetSemantics {}, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = mojiVermilion) }
+            ) { Text("撤销", Modifier.clearAndSetSemantics {}, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface) }
         }
     }
 }
@@ -368,7 +368,7 @@ private fun WeeklyLetterHeader(range: String, showsClose: Boolean, dismiss: (() 
     val secondary = MaterialTheme.colorScheme.secondary
     Row(Modifier.fillMaxWidth().heightIn(min = if (showsClose) 30.dp else 0.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         DraftSeal(18)
-        Text("本周来信", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = mojiVermilion)
+        Text("本周来信", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.weight(1f))
         Text(range, fontSize = 12.sp, color = secondary, maxLines = 1)
         if (showsClose) Box(
@@ -423,7 +423,7 @@ fun WeeklyLetterCard(
                             .then(if (enableReminder != null) Modifier.clickable(role = Role.Button, onClick = enableReminder) else Modifier)
                             .padding(horizontal = 8.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Text("开启提醒", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = mojiVermilion) }
+                    ) { Text("开启提醒", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface) }
                 }
             }
             WeeklyLetterContent.Loading -> InkDraftWaiting("正在写这一周的来信", Modifier.padding(bottom = 2.dp))

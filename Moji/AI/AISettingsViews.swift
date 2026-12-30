@@ -72,7 +72,7 @@ struct AIProviderMark: View {
 /// A thin 朱红 label, like a small collector's stamp beside a title.
 struct InkTag: View {
     let text: String
-    var tint: Color = .planVermilion
+    var tint: Color = .planPrimary
 
     var body: some View {
         Text(text)
@@ -192,7 +192,7 @@ private struct AICheckRow: View {
             case .failed(let message):
                 Text(message)
                     .font(.footnote)
-                    .foregroundStyle(Color.planVermilion)
+                    .foregroundStyle(Color.planPrimary)
                     .fixedSize(horizontal: false, vertical: true)
             case .idle, .running:
                 EmptyView()
@@ -264,14 +264,6 @@ struct AIModelSettingsView: View {
                     set: { value in notice = ai.tryChange { $0.carryOverNotes = value } }
                 ))
                 .accessibilityIdentifier("ai.carryOverNotes")
-                Toggle("本周来信", isOn: Binding(
-                    get: { ai.settings.weeklyLetter },
-                    set: { value in
-                        notice = ai.tryChange { $0.weeklyLetter = value }
-                        AIWeeklyLetterNotifier.reschedule()
-                    }
-                ))
-                .accessibilityIdentifier("ai.weeklyLetter")
                 Toggle("没开启时也显示入口", isOn: Binding(
                     get: { ai.settings.showsEntriesWhenOff },
                     set: { value in notice = ai.tryChange { $0.showsEntriesWhenOff = value } }
@@ -324,7 +316,7 @@ struct AIModelSettingsView: View {
             } footer: {
                 if !activeHasKey {
                     Text("还没有填 API Key。点下面的供应商填写，或添加一个供应商。")
-                        .foregroundStyle(Color.planVermilion)
+                        .foregroundStyle(Color.planPrimary)
                 }
             }
 
@@ -404,7 +396,7 @@ private struct AIModelSwitcherView: View {
                                     if ai.settings.isInUse(model: model.id, of: id) {
                                         Image(systemName: "checkmark")
                                             .font(.body.weight(.semibold))
-                                            .foregroundStyle(Color.planVermilion)
+                                            .foregroundStyle(Color.planPrimary)
                                     }
                                 }
                                 .contentShape(Rectangle())
@@ -710,7 +702,7 @@ private struct AIProviderSetupForm<Header: View>: View {
                 }
             } footer: {
                 if let failure {
-                    Text(failure).foregroundStyle(Color.planVermilion)
+                    Text(failure).foregroundStyle(Color.planPrimary)
                 }
             }
         }
@@ -887,7 +879,7 @@ struct AIProviderDetailView: View {
                 if isActive {
                     Text("正在用的供应商不能删除。先在“换模型”里换到别家。")
                 } else if let failure {
-                    Text(failure).foregroundStyle(Color.planVermilion)
+                    Text(failure).foregroundStyle(Color.planPrimary)
                 }
             }
         }
@@ -959,7 +951,7 @@ private struct AIProviderCredentialsEditor: View {
                 } footer: {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(kind.setupNote)
-                        if let failure { Text(failure).foregroundStyle(Color.planVermilion) }
+                        if let failure { Text(failure).foregroundStyle(Color.planPrimary) }
                     }
                 }
             }
@@ -1036,7 +1028,7 @@ private struct AIAddModelView: View {
                     Text("模型")
                 } footer: {
                     if let failure {
-                        Text(failure).foregroundStyle(Color.planVermilion)
+                        Text(failure).foregroundStyle(Color.planPrimary)
                     } else {
                         Text("模型 ID 以供应商文档里写的为准。")
                     }
@@ -1171,7 +1163,7 @@ struct AIModelDetailView: View {
                     .disabled(models.count <= 1)
             } footer: {
                 if let failure {
-                    Text(failure).foregroundStyle(Color.planVermilion)
+                    Text(failure).foregroundStyle(Color.planPrimary)
                 } else if models.count <= 1 {
                     Text("供应商下至少保留一个模型。")
                 }

@@ -43,7 +43,7 @@ struct EveningWrapCard: View {
                 DraftSeal(size: 18, seed: 23)
                 Text("收尾")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.planVermilion)
+                    .foregroundStyle(Color.planPrimary)
                 Spacer(minLength: 0)
                 if showsClose {
                     Button(action: dismiss) {
@@ -118,7 +118,7 @@ struct EveningWrapCard: View {
                 Button(action: openWrites) {
                     Text("今天墨记替你整理了 \(writesCount) 处 ›")
                         .font(.system(size: 12))
-                        .foregroundStyle(Color.planVermilion)
+                        .foregroundStyle(Color.planPrimary)
                         .frame(minHeight: 26)
                         .contentShape(Rectangle())
                 }
@@ -163,7 +163,7 @@ struct EveningWrapCard: View {
                             Image(systemName: "chevron.down")
                                 .font(.system(size: 8, weight: .bold))
                         }
-                        .foregroundStyle(Color.planVermilion)
+                        .foregroundStyle(Color.planPrimary)
                         .frame(minHeight: 26)
                         .contentShape(Rectangle())
                     }
@@ -179,7 +179,7 @@ struct EveningWrapCard: View {
                     }
                 }
             } else {
-                (Text(row.action.title).foregroundStyle(Color.planVermilion)
+                (Text(row.action.title).foregroundStyle(Color.planPrimary)
                     + Text(row.note.map { " · \($0)" } ?? "").foregroundStyle(Color.planSecondary))
                     .font(.system(size: 12))
                     .lineLimit(1)
@@ -295,7 +295,7 @@ struct AIWritesView: View {
                 } label: {
                     Text("撤销")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(Color.planVermilion)
+                        .foregroundStyle(Color.planPrimary)
                         .frame(minWidth: 44, minHeight: 32)
                         .contentShape(Rectangle())
                 }
@@ -350,7 +350,7 @@ private struct WeeklyLetterHeader: View {
             DraftSeal(size: 18, seed: 29)
             Text("本周来信")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(Color.planVermilion)
+                .foregroundStyle(Color.planPrimary)
             Spacer(minLength: 6)
             Text(range)
                 .font(.caption)
@@ -465,7 +465,7 @@ struct WeeklyLetterCard: View {
                     Button(action: enableReminder) {
                         Text("开启提醒")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.planVermilion)
+                            .foregroundStyle(Color.planPrimary)
                             .padding(.horizontal, 8)
                             .frame(minHeight: 30)
                             .contentShape(Rectangle())

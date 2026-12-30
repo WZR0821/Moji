@@ -419,7 +419,7 @@ private fun planDraftDetail(draft: PlanDraft, showsDate: Boolean): String {
  * is reachable from every page a draft can be accepted on.
  */
 @Composable
-fun BoxScope.DraftUndoToast(viewModel: MojiViewModel, bottomPadding: Dp = 58.dp) {
+internal fun BoxScope.DraftUndoToast(viewModel: MojiViewModel, bottomPadding: Dp = 58.dp, source: PaperBackdrop? = null) {
     val notice by viewModel.draftNotice.collectAsStateWithLifecycle()
     val undo by viewModel.draftUndo.collectAsStateWithLifecycle()
     // Each notice has its own number: the same words twice in a row still get their full time (A2).
@@ -435,24 +435,19 @@ fun BoxScope.DraftUndoToast(viewModel: MojiViewModel, bottomPadding: Dp = 58.dp)
     AnimatedVisibility(notice != null, Modifier.align(Alignment.BottomCenter),
         enter = slideInVertically(tween(240)) { it / 2 } + fadeIn(tween(240)),
         exit = slideOutVertically(tween(240)) { it / 2 } + fadeOut(tween(240))) {
-        Row(Modifier.padding(start = 18.dp, end = 18.dp, bottom = bottomPadding).fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f), RoundedCornerShape(18.dp))
-            .toastEdge()
-            .padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text(shown.orEmpty(), Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 2, color = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.size(6.dp))
-            if (undo != null) Box(Modifier.widthIn(min = 44.dp).heightIn(min = 32.dp).clickable { viewModel.undoDrafts() }, contentAlignment = Alignment.Center) {
-                Text("撤销", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = mojiVermilion)
+        MojiPaperControl(Modifier.padding(start = 18.dp, end = 18.dp, bottom = bottomPadding).fillMaxWidth(), source) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = 16.dp, end = 10.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(shown.orEmpty(), Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface)
+                Spacer(Modifier.size(6.dp))
+                if (undo != null) Box(Modifier.widthIn(min = 44.dp).heightIn(min = 44.dp).clickable { viewModel.undoDrafts() },
+                    contentAlignment = Alignment.Center) {
+                    Text("撤销", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                }
             }
         }
     }
-}
-
-@Composable
-private fun Modifier.toastEdge(): Modifier {
-    val edge = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-    return drawBehind { drawRoundRect(edge, cornerRadius = CornerRadius(18.dp.toPx()), style = Stroke(0.75.dp.toPx())) }
 }
 
 // MARK: - 首页录入建议

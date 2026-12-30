@@ -19,15 +19,15 @@
 
 | 检查 | 实际结果 | 证据 |
 | --- | --- | --- |
-| iOS 单元测试 | 147 项通过，0 失败（01:13–01:15） | `/Users/Shared/MojiBuilds/1.7.0-queue/ios-tests.log`，结果包 `tests.xcresult` |
-| iOS 设备 Release | 构建成功（01:10–01:12） | `/Users/Shared/MojiBuilds/1.7.0-queue/ios-release.log` |
+| iOS 单元测试 | 147 项通过，0 失败（01:13–01:15） | `<build-root>/1.7.0-queue/ios-tests.log`，结果包 `tests.xcresult` |
+| iOS 设备 Release | 构建成功（01:10–01:12） | `<build-root>/1.7.0-queue/ios-release.log` |
 | IPA 校验 | ZIP CRC 通过；App 和小组件都是 1.7.0（45），签名里都有 `group.com.raydon.minuteplan`；没有描述文件 | 本节下方 |
-| Android 单元测试 | App 38 项、core 38 项，全部通过，0 失败。App 的测试在 04:01 最后一次正式包构建里跑；core 代码本版没改，Gradle 沿用 03:37 那次的结果 | `/Users/Shared/MojiBuilds/1.7.0-queue/android-release.log`，结果 XML 在 `/Users/Shared/MojiBuilds/1.7.0/{core,androidApp}/test-results/` |
+| Android 单元测试 | App 38 项、core 38 项，全部通过，0 失败。App 的测试在 04:01 最后一次正式包构建里跑；core 代码本版没改，Gradle 沿用 03:37 那次的结果 | `<build-root>/1.7.0-queue/android-release.log`，结果 XML 在 `<build-root>/1.7.0/{core,androidApp}/test-results/` |
 | Android 签名正式包 | APK 和 AAB 构建成功（04:02）。apksigner 校验通过（v2 签名），证书 SHA-256 `34ea9040…3a97`，与 1.6.1 相同；包名 `com.raydon.moji.android`，1.7.0（45），targetSdk 36；AAB 的 ZIP 校验通过 | 同上 |
 | 正式包冒烟 | 模拟器上卸载后全新安装，冷启动 2.6 秒，进程存活，崩溃日志里没有本包，版本 1.7.0（45） | `build/1.7.0-qa/release-smoke/`（启动截图、logcat、结果 JSON） |
-| 中途的一次失败 | 03:32 调试包编译失败：等宽数字的 `fontFeatureSettings` 直接写在 `Text` 上，应写进 `style`。改后重编通过，没有重试同一份代码 | `/Users/Shared/MojiBuilds/1.7.0-queue/android-debug-failed-tnum.log` |
+| 中途的一次失败 | 03:32 调试包编译失败：等宽数字的 `fontFeatureSettings` 直接写在 `Text` 上，应写进 `style`。改后重编通过，没有重试同一份代码 | `<build-root>/1.7.0-queue/android-debug-failed-tnum.log` |
 
-iOS 测试和截图都用模拟器 "Moji 1.5.0 QA"（iOS 18.2，`4DB16103`），关闭并行测试，没有克隆出别的模拟器。Android 用只读、不存快照的 API 36 模拟器 `JerreaderM0_API36`。截图时把屏幕设成 1179×2556、密度 480，即 393×852 pt 的 3 倍图，与 iOS 模拟器相同。两台模拟器没有同时开过。
+iOS 测试和截图都用模拟器 "Moji 1.5.0 QA"，关闭并行测试，没有克隆出别的模拟器。Android 用只读、不存快照的 API 36 模拟器 `JerreaderM0_API36`。截图时把屏幕设成 1179×2556、密度 480，即 393×852 pt 的 3 倍图，与 iOS 模拟器相同。两台模拟器没有同时开过。
 
 安装包（`dist/` 下，SHA-256）：
 

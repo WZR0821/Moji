@@ -476,7 +476,6 @@ fun PlanScreen(viewModel: MojiViewModel) {
             if (pending.isEmpty()) item {
                 Column(Modifier.fillMaxWidth().padding(top = 68.dp, bottom = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(92.dp), contentAlignment = Alignment.Center) {
-                        InkAsset("InkFocusBloom", Modifier.fillMaxSize().alpha(0.10f))
                         MojiLineIcon(MojiIcon.Checklist, 38.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.52f))
                     }
                     Text("今天留白", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
@@ -568,7 +567,7 @@ private fun PlanAddMenu(expanded: Boolean, onDismiss: () -> Unit, onRecord: () -
 
 @Composable
 fun InkSeal(character: String, size: Int = 25, style: Int = if (character == "今") 1 else if (character == "注") 2 else if (character == "专") 4 else 0) {
-    val color = mojiVermilion
+    val color = MaterialTheme.colorScheme.onSurface
     val numeric = character.firstOrNull()?.isDigit() == true
     val context = LocalContext.current
     val typeface = remember(context, numeric) {
@@ -656,7 +655,7 @@ private fun PlanRow(plan: CheckInItem, today: LocalDate, expanded: Boolean, arch
                      * the argument says whether the steps replace this plan.
                      */
                     breakDown: ((Boolean) -> Unit)? = null,
-                    /** Opens 今天的整理 from the vermilion 墨记… mark (A9). */
+                    /** Opens 今天的整理 from the annotationInk 墨记… mark (A9). */
                     openWrites: (() -> Unit)? = null,
                     below: @Composable () -> Unit = {}) {
     var menu by remember { mutableStateOf(false) }
@@ -765,7 +764,7 @@ private fun PlanRow(plan: CheckInItem, today: LocalDate, expanded: Boolean, arch
                         }
                         if (showsBreakDown) Row(Modifier.weight(1f).heightIn(min = 44.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.065f), RoundedCornerShape(12.dp))
                             .clickable { breakDown(false) }.padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MojiLineIcon(MojiIcon.ListIndent, 19.dp, mojiVermilion)
+                            MojiLineIcon(MojiIcon.ListIndent, 19.dp, MaterialTheme.colorScheme.onSurface)
                             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                 Text("拆成步骤", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, color = MaterialTheme.colorScheme.primary)
                                 Text("先出草稿再加入", fontSize = 11.sp, maxLines = 1, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.72f))
@@ -794,7 +793,7 @@ private fun PlanRow(plan: CheckInItem, today: LocalDate, expanded: Boolean, arch
     quickField?.let { PlanQuickEditorDialog(plan, it, viewModel) { quickField = null } }
     if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("删除这项计划？") },
         text = { Text(plan.title) },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; viewModel.deletePlan(plan.id) }) { Text("删除", color = mojiVermilion) } },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; viewModel.deletePlan(plan.id) }) { Text("删除", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("取消") } })
 }
 
@@ -844,7 +843,7 @@ private fun PlanMetaLine(exactTime: Boolean, schedule: String, duration: String?
             if (origin != null) {
                 Text("·", fontSize = size, color = secondary)
                 Text(origin, Modifier.weight(1f, fill = false).then(if (openOrigin != null) Modifier.clickable(onClick = openOrigin) else Modifier),
-                    fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis, color = mojiVermilion)
+                    fontSize = size, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
             }
         }
     }
@@ -891,7 +890,7 @@ private fun PlanRowMenu(expanded: Boolean, onDismiss: () -> Unit, plan: CheckInI
             DropdownMenuItem({ Text("顺延") }, { onDismiss(); viewModel.postponePlan(plan.id) })
             DropdownMenuItem({ Text("跳过") }, { onDismiss(); viewModel.skipPlan(plan.id) })
         }
-        DropdownMenuItem({ Text("删除", color = mojiVermilion) }, { onDismiss(); onDelete() })
+        DropdownMenuItem({ Text("删除", color = MaterialTheme.colorScheme.error) }, { onDismiss(); onDelete() })
     }
 }
 

@@ -62,7 +62,7 @@ object AIWeeklyLetterNotifier {
             ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val title = AIWeeklyLetterState.shared.letter(AIWeeklyLetter.letterWeek(now))?.title
         val open = PendingIntent.getActivity(
-            app, openCode, Intent(app, MainActivity::class.java).setData(Uri.parse("moji://review")),
+            app, openCode, Intent(app, MainActivity::class.java).setData(Uri.parse("moji://review?week="+now.toLocalDate().with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)))),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val quiet = (app as? MojiApplication)?.settings?.soundEnabled == false
@@ -91,6 +91,7 @@ class WeeklyLetterReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                (context.applicationContext as? MojiApplication)?.awaitStartup()
                 val now = ZonedDateTime.now()
                 AIWeeklyLetterNotifier.post(context, now)
                 // A minute on, so an alarm that arrives a moment early does not put this Sunday again.

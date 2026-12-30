@@ -5,6 +5,8 @@ import UserNotifications
 import WidgetKit
 
 enum PomodoroStorageKeys {
+    // A local stopwatch is also a focus claim, never part of a portable backup.
+    static let countUp = "minuteplan.countUp.local"
     // Persisted keys keep their legacy namespace so upgrades and widgets can
     // continue the timer that was already running before the Moji rename.
     static let phase = "minuteplan.pomodoro.phase"
@@ -288,6 +290,7 @@ struct PomodoroSharedState {
         defaults: UserDefaults = SharedPersistence.sharedDefaults
     ) -> PomodoroSharedState {
         let previousState = current(at: date, defaults: defaults)
+        guard defaults.data(forKey: PomodoroStorageKeys.countUp) == nil else { return previousState }
         defaults.set(true, forKey: PomodoroStorageKeys.liveActivityVisible)
         if previousState.isRunning {
             let segmentStart = defaults.double(forKey: PomodoroStorageKeys.segmentStart)
@@ -688,6 +691,7 @@ struct ToggleFocusIntent: AppIntent {
         var completedNotificationIdentifier: String?
         var generatedSuccessor: CheckInItem?
         SharedPersistence.mutate { snapshot in
+            guard SharedPersistence.sharedDefaults.data(forKey: PomodoroStorageKeys.countUp) == nil else { return }
             if let active = snapshot.activeSession {
                 let endDate = Date()
                 let safeEndDate = max(endDate, active.startedAt.addingTimeInterval(1))
@@ -866,6 +870,11 @@ enum WidgetSelectionEngine {
 enum MojiDeepLink {
     static var checklist: URL? { URL(string: "moji://checklist") }
     static var countdowns: URL? { URL(string: "moji://countdowns") }
+
+    static func countdown(_ id:UUID?) -> URL? {
+        guard let id else {return countdowns}
+        return URL(string:"moji://countdowns?id=\(id.uuidString)")
+    }
 
     static func planEditor(_ id: UUID) -> URL? {
         URL(string: "moji://plan?id=\(id.uuidString)")

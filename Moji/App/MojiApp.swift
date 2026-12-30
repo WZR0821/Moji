@@ -1,8 +1,47 @@
 import SwiftUI
 import UIKit
+@preconcurrency import UserNotifications
 import WidgetKit
 
-final class MojiApplicationDelegate: NSObject, UIApplicationDelegate {
+/// A notification can arrive before the first TabView subscribes.
+@MainActor final class MojiNotificationRoute: ObservableObject {
+    static let shared = MojiNotificationRoute()
+    @Published var pending: URL?
+}
+
+final class MojiApplicationDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        let request = response.notification.request
+        let plan = request.content.userInfo["checkInItemID"] as? String
+        let identifier = request.identifier
+        let date = response.notification.date
+        DispatchQueue.main.async {
+            let url: URL?
+            if let plan, let id = UUID(uuidString: plan) {
+                url = MojiDeepLink.planEditor(id)
+            } else if identifier == AIWeeklyLetter.notificationIdentifier {
+                url = URL(string: "moji://review?week=" + PlanWorkflow.weekKey(date))
+            } else if identifier == PlanNotificationService.pomodoroIdentifier {
+                url = URL(string: "moji://pomodoro")
+            } else {
+                url = MojiDeepLink.checklist
+            }
+            MojiNotificationRoute.shared.pending = url
+            completionHandler()
+        }
+    }
+
     func applicationWillTerminate(_ application: UIApplication) {
         PomodoroLiveActivityController.prepareForTermination()
         Task {
@@ -28,28 +67,31 @@ struct MojiApp: App {
         if SharedPersistence.prepareStorage() {
             WidgetCenter.shared.reloadAllTimelines()
         }
-#if DEBUG
-        // Explicit opt-in, used only inside the disposable visual-QA simulator.
-        if ProcessInfo.processInfo.environment["MOJI_QA_SEED"] == "1",
-           let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first,
-           let data = try? Data(contentsOf: directory.appendingPathComponent("MojiVisualQA.json")),
-           let fixture = try? SharedPersistence.previewBackup(data) {
-            // The letter screens move the sample into the week being written about.
-            SharedPersistence.replace(with: AIQAFixture.shifted(fixture, byDays: AIQAFixture.letterShiftDays))
-            SharedPersistence.sharedDefaults.set("[\"生活\"]", forKey: PlanSettingsKeys.customCategories)
-            let defaults = SharedPersistence.sharedDefaults
-            defaults.set(AppAppearanceMode.system.rawValue, forKey: PlanSettingsKeys.appearanceMode)
-            for key in [PomodoroStorageKeys.phase, PomodoroStorageKeys.running,
-                        PomodoroStorageKeys.remaining, PomodoroStorageKeys.target,
-                        PomodoroStorageKeys.segmentStart, PomodoroStorageKeys.accumulated,
-                        PomodoroStorageKeys.completed, PomodoroStorageKeys.title,
-                        PomodoroStorageKeys.category, PomodoroStorageKeys.linkedPlanID,
-                        PomodoroStorageKeys.phaseDuration, PomodoroStorageKeys.phaseDurationIsPlanOwned,
-                        PomodoroStorageKeys.liveActivityVisible] {
-                defaults.removeObject(forKey: key)
+        #if DEBUG
+            // Explicit opt-in, used only inside the disposable visual-QA simulator.
+            if ProcessInfo.processInfo.environment["MOJI_QA_SEED"] == "1",
+                let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first,
+                let data = try? Data(contentsOf: directory.appendingPathComponent("MojiVisualQA.json")),
+                let fixture = try? SharedPersistence.previewBackup(data)
+            {
+                // The letter screens move the sample into the week being written about.
+                SharedPersistence.replace(with: AIQAFixture.shifted(fixture, byDays: AIQAFixture.letterShiftDays))
+                SharedPersistence.sharedDefaults.set("[\"生活\"]", forKey: PlanSettingsKeys.customCategories)
+                let defaults = SharedPersistence.sharedDefaults
+                defaults.set(AppAppearanceMode.system.rawValue, forKey: PlanSettingsKeys.appearanceMode)
+                for key in [
+                    PomodoroStorageKeys.phase, PomodoroStorageKeys.running,
+                    PomodoroStorageKeys.remaining, PomodoroStorageKeys.target,
+                    PomodoroStorageKeys.segmentStart, PomodoroStorageKeys.accumulated,
+                    PomodoroStorageKeys.completed, PomodoroStorageKeys.title,
+                    PomodoroStorageKeys.category, PomodoroStorageKeys.linkedPlanID,
+                    PomodoroStorageKeys.phaseDuration, PomodoroStorageKeys.phaseDurationIsPlanOwned,
+                    PomodoroStorageKeys.liveActivityVisible
+                ] {
+                    defaults.removeObject(forKey: key)
+                }
             }
-        }
-#endif
+        #endif
         // The engine holds the store, so both are built here and live for the
         // whole app session. That is what lets the timer keep advancing while
         // the user is on another tab.
@@ -57,43 +99,15 @@ struct MojiApp: App {
         _store = StateObject(wrappedValue: store)
         _pomodoro = StateObject(wrappedValue: PomodoroEngine(store: store))
 
-        let tabAppearance = UITabBarAppearance()
-        tabAppearance.configureWithOpaqueBackground()
-        tabAppearance.backgroundColor = UIColor(Color.planBackground)
-        tabAppearance.shadowColor = UIColor(Color.planPrimary.opacity(0.10))
-
-        let tabItemAppearance = UITabBarItemAppearance()
-        tabItemAppearance.normal.iconColor = UIColor(Color.planSecondary)
-        tabItemAppearance.normal.titleTextAttributes = [
-            .foregroundColor: UIColor(Color.planSecondary)
-        ]
-        tabItemAppearance.selected.iconColor = UIColor(Color.planPrimary)
-        tabItemAppearance.selected.titleTextAttributes = [
-            .foregroundColor: UIColor(Color.planPrimary)
-        ]
-        tabAppearance.stackedLayoutAppearance = tabItemAppearance
-        tabAppearance.inlineLayoutAppearance = tabItemAppearance
-        tabAppearance.compactInlineLayoutAppearance = tabItemAppearance
-        UITabBar.appearance().standardAppearance = tabAppearance
-        UITabBar.appearance().scrollEdgeAppearance = tabAppearance
-
-        let navigationAppearance = UINavigationBarAppearance()
-        navigationAppearance.configureWithTransparentBackground()
-        navigationAppearance.shadowColor = .clear
-        navigationAppearance.titleTextAttributes = [
-            .foregroundColor: UIColor(Color.planPrimary)
-        ]
-        navigationAppearance.largeTitleTextAttributes = [
-            .foregroundColor: UIColor(Color.planPrimary)
-        ]
-        UINavigationBar.appearance().standardAppearance = navigationAppearance
-        UINavigationBar.appearance().compactAppearance = navigationAppearance
-        UINavigationBar.appearance().scrollEdgeAppearance = navigationAppearance
+        MojiBars.configure()
     }
 
     var body: some Scene {
         WindowGroup {
             ContentView(store: store, pomodoro: pomodoro)
+                #if DEBUG
+                .modifier(MojiPreviewSize())
+                #endif
                 .tint(.planPrimary)
                 .preferredColorScheme(preferredColorScheme)
                 .task {
@@ -116,6 +130,7 @@ struct MojiApp: App {
                         }
                         handlePendingPomodoroTerminationRequest()
                     case .background:
+                        store.flushMemoEdits()
                         Task {
                             await PomodoroLiveActivityController.appDidEnterBackground()
                         }
@@ -136,9 +151,11 @@ struct MojiApp: App {
 
     private func handlePendingPomodoroTerminationRequest() {
         let defaults = SharedPersistence.sharedDefaults
-        guard defaults.bool(
-            forKey: PomodoroStorageKeys.terminationConfirmationRequested
-        ) else { return }
+        guard
+            defaults.bool(
+                forKey: PomodoroStorageKeys.terminationConfirmationRequested
+            )
+        else { return }
         defaults.set(
             false,
             forKey: PomodoroStorageKeys.terminationConfirmationRequested
@@ -156,3 +173,26 @@ struct MojiApp: App {
         }
     }
 }
+
+#if DEBUG
+/// Screen-size probe for the simulator's opt-in visual fixture.
+private struct MojiPreviewSize: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) var motion
+    @Environment(\.accessibilityReduceTransparency) var opaque
+    @Environment(\.colorSchemeContrast) var contrast
+    @Environment(\.dynamicTypeSize) var size
+
+    func body(content: Content) -> some View {
+        let env = ProcessInfo.processInfo.environment
+        if env["MOJI_QA_SEED"] == "1" && env["MOJI_QA_SIZE"] == "375x667" {
+            content.frame(maxWidth: 375, maxHeight: 667).clipped()
+        } else {
+            content.onAppear {
+                if env["MOJI_QA_DAY_DRAG"] == "1" {
+                    print("MojiQA reduced=\(motion) reduceTransparency=\(opaque) solid=\(opaque || contrast == .increased) contrast=\(contrast) size=\(size)")
+                }
+            }
+        }
+    }
+}
+#endif

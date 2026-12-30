@@ -45,11 +45,16 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun CountdownEditorScreenDialog(existing: CountdownEvent?, viewModel: MojiViewModel, context: String = "upcoming", onCreated: ((CountdownEvent) -> Unit)? = null, onDismiss: () -> Unit) {
+fun CountdownEditorScreenDialog(existing: CountdownEvent?, viewModel: MojiViewModel, context: String = "upcoming", initialDate: LocalDate? = null, onCreated: ((CountdownEvent) -> Unit)? = null, onDismiss: () -> Unit) {
+    var remove by remember { mutableStateOf(false) }
+    if (remove && existing != null) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { remove = false }, title = { Text("删除这个日子？") },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { viewModel.deleteCountdown(existing.id); onDismiss() }) { Text("删除") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { remove = false }) { Text("取消") } })
     val oldDate = existing?.let { Instant.parse(it.targetDate).atZone(ZoneId.systemDefault()).toLocalDate() }
     val draftId = remember(existing?.id) { existing?.id ?: java.util.UUID.randomUUID().toString() }
     var title by remember(existing?.id) { mutableStateOf(existing?.title ?: "") }
-    var date by remember(existing?.id) { mutableStateOf(oldDate ?: if (context == "past") LocalDate.now().minusDays(1) else LocalDate.now().plusDays(1)) }
+    var date by remember(existing?.id) { mutableStateOf(oldDate ?: initialDate ?: if (context == "past") LocalDate.now().minusDays(1) else LocalDate.now().plusDays(1)) }
     var repeat by remember(existing?.id) { mutableStateOf(existing?.repeatRule ?: "never") }
     var includesToday by remember(existing?.id) { mutableStateOf(existing?.includesToday ?: false) }
     var pinned by remember(existing?.id) { mutableStateOf(existing?.isPinned ?: false) }
@@ -93,6 +98,11 @@ fun CountdownEditorScreenDialog(existing: CountdownEvent?, viewModel: MojiViewMo
                                 FormChevron()
                             }
                         } }
+                        if (existing != null) item {
+                            androidx.compose.material3.TextButton(onClick = { remove = true }) {
+                                Text("删除这个日子", color = androidx.compose.material3.MaterialTheme.colorScheme.error)
+                            }
+                        }
                     } else {
                         item { FormSection(footer = "例如生日可设为每年重复；包含当天适合“第几天”的纪念方式。") {
                             FormChoiceRow("重复", repeat, listOf("never" to "不重复", "weekly" to "每周", "monthly" to "每月", "yearly" to "每年")) { repeat = it }

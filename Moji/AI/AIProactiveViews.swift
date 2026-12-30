@@ -87,13 +87,13 @@ struct QuickEntryMicButton: View {
             ZStack {
                 if isListening {
                     Circle()
-                        .fill(Color.planVermilion.opacity(breath ? 0.17 : 0.09))
+                        .fill(Color.planPrimary.opacity(breath ? 0.17 : 0.09))
                         .frame(width: 30, height: 30)
                         .scaleEffect(breath ? 1.1 : 0.86)
                 }
                 Image(systemName: isListening ? "mic.fill" : "mic")
                     .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(isListening ? Color.planVermilion : Color.planSecondary)
+                    .foregroundStyle(isListening ? Color.planPrimary : Color.planSecondary)
             }
             .frame(width: 36, height: 44)
             .contentShape(Rectangle())
@@ -163,7 +163,7 @@ struct DailyBriefCard: View {
                 DraftSeal(size: 18, seed: 14)
                 Text("今日提要")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.planVermilion)
+                    .foregroundStyle(Color.planPrimary)
                 Spacer(minLength: 0)
                 if showsClose {
                     Button(action: dismiss) {
@@ -251,7 +251,7 @@ struct CarryOverNoteLine: View {
             Button(action: open) {
                 Text(AIDailyBrief.carryNoteText(daysLate: daysLate))
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.planVermilion)
+                    .foregroundStyle(Color.planPrimary)
                     .frame(minHeight: 30)
                     .contentShape(Rectangle())
             }
@@ -466,7 +466,7 @@ struct AIIntroSheet: View {
                 if let notice {
                     Text(notice)
                         .font(.caption)
-                        .foregroundStyle(Color.planVermilion)
+                        .foregroundStyle(Color.planPrimary)
                 }
             }
             .frame(maxWidth: .infinity)

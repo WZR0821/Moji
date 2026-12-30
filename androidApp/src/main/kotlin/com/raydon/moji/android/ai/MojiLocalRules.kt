@@ -88,6 +88,20 @@ object ReflectionEvidenceText {
 
 /** The memo editor's text when a checklist keeps the words it was made from (iOS MemoTextRules). */
 object MemoTextRules {
+    fun parsedChecklistItem(raw: String): MemoChecklistItem? {
+        val line = raw.trim().ifEmpty { return null }
+        val completed = listOf("- [x] ", "- [X] ", "☑︎ ", "☑ ", "✓ ", "✔ ").firstOrNull { line.startsWith(it) }
+        val prefix = completed ?: listOf("- [ ] ", "☐ ", "○ ", "• ").firstOrNull { line.startsWith(it) }
+        return MemoChecklistItem(UUID.randomUUID().toString(), line.removePrefix(prefix.orEmpty()).trim(), completed != null)
+    }
+
+    fun switchMode(memo: MemoItem): MemoItem = if (memo.mode == "checklist") {
+        val text = MemoEditState(true, memo.content, memo.checklistItems).checklistAsText().content
+        memo.copy(mode = "note", content = text, checklistItems = emptyList())
+    } else {
+        memo.copy(mode = "checklist", content = "", checklistItems = memo.content.lines().mapNotNull(::parsedChecklistItem))
+    }
+
     /** What a checklist saves as its 原文: the text without outer spaces, empty when there is none. */
     fun checklistContent(content: String): String = content.trim()
 

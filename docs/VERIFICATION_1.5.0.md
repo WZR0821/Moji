@@ -21,9 +21,9 @@
 | 检查 | 实际结果 | 证据 |
 | --- | --- | --- |
 | iOS 核心与存储测试 | 126 通过，0 失败，0 跳过 | `build/1.5.0-ios/Logs/Test/Test-Moji-2026.10.06_22-03-14-+0900.xcresult` |
-| Kotlin 核心测试 | 37 通过，0 失败 | `/Users/Shared/MojiBuilds/1.5.0/core/test-results/testAndroidHostTest/` |
-| Android 本地交互规则测试 | 22 通过，0 失败 | `/Users/Shared/MojiBuilds/1.5.0/androidApp/test-results/testDebugUnitTest/` |
-| Android Release 静态检查 | 完成，无 Error；38 个 Warning、3 个 Hint | `/Users/Shared/MojiBuilds/1.5.0/androidApp/reports/lint-results-release.xml` |
+| Kotlin 核心测试 | 37 通过，0 失败 | `<build-root>/1.5.0/core/test-results/testAndroidHostTest/` |
+| Android 本地交互规则测试 | 22 通过，0 失败 | `<build-root>/1.5.0/androidApp/test-results/testDebugUnitTest/` |
+| Android Release 静态检查 | 完成，无 Error；38 个 Warning、3 个 Hint | `<build-root>/1.5.0/androidApp/reports/lint-results-release.xml` |
 | Android Debug／Release APK／AAB 构建 | 成功 | `build/1.5.0-final-package-android.log` |
 | iOS 模拟器与 arm64 Release（含 Widget）构建 | 成功 | `build/1.5.0-ios/`、`build/1.5.0-release-ios/` |
 | 工作区补丁空白检查 | `git diff --check` 通过 | 当前工作区 |
@@ -34,7 +34,7 @@
 
 使用独立的 iOS 模拟器和 Android 只读 AVD 临时环境，加载相同的已填写数据：6 个计划、4 条记录（包含未计时记录）、3 个备忘、3 个时刻、模板、周目标及复盘。Debug 种子必须显式开启；Release 不包含测试数据，也不接受种子注入。
 
-- iOS：iPhone 16／iOS 18.2，393 × 852 pt，1179 × 2556 px。
+- iOS：iPhone 16 模拟器，393 × 852 pt，1179 × 2556 px。
 - Android：API 36 模拟器，1179 × 2556 px、480 dpi，逻辑宽高相同，字体缩放 1。
 - 证据目录：`build/1.5.0-qa/ios/`、`android/`、`comparisons/`。复现脚本：`Scripts/capture_visual_qa.py`；需按实际环境调整模拟器与工具路径。
 

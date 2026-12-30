@@ -254,7 +254,7 @@ struct PlanLibraryView: View {
     /// 留痕: ` · 墨记拆自「…」` in vermilion after the small line.
     private func originMark(_ item: CheckInItem) -> Text {
         guard let origin = item.aiOrigin, !origin.isEmpty else { return Text("") }
-        return Text(" · ") + Text(AIWriteText.mark(origin)).foregroundStyle(Color.planVermilion)
+        return Text(" · ") + Text(AIWriteText.mark(origin)).foregroundStyle(Color.planPrimary)
     }
 
     private func libraryRow(_ item: CheckInItem) -> some View {
@@ -574,6 +574,8 @@ private struct ConversionHintEditor: View {
 struct WorkflowWeekSection: View {
     @ObservedObject var store: PlanStore
     let week: Date
+    enum SectionKind { case actual, goals, reflection }
+    var section: SectionKind? = nil
     @State private var goalEditor = false
     @State private var reflectionEditor = false
     @State private var carryEditor = false
@@ -591,7 +593,8 @@ struct WorkflowWeekSection: View {
     private var reflection: WeeklyReflection? { store.snapshot.weeklyReflections.first { $0.weekStart == key } }
     var body: some View {
         VStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 14) {
+            if section == nil || section == .actual {
+                VStack(alignment: .leading, spacing: 14) {
                 Text("计划 / 实际").font(.headline)
                 HStack { metric("待完成", "\(summary.pending.count) 项"); metric("结转待办", "\(summary.carryover.count) 项"); metric("未记录", "\(summary.untrackedCount) 项") }
                 HStack { metric("预计投入", "\(summary.estimatedMinutes) 分钟"); metric("实际专注", "\(summary.actualMinutes) 分钟") }
@@ -607,8 +610,10 @@ struct WorkflowWeekSection: View {
                         }.font(.caption).foregroundStyle(.secondary)
                     }
                 }
-            }.planCard()
-            VStack(alignment: .leading, spacing: 14) {
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if section == nil || section == .goals {
+                VStack(alignment: .leading, spacing: 14) {
                 HStack { Text("周目标").font(.headline); Spacer(); Button("设置目标") { editingGoal = nil; goalEditor = true }.font(.subheadline) }
                 let goals = store.snapshot.weeklyGoals.filter { $0.weekStart == key }
                 if goals.isEmpty { Text("可选：给这一周一个轻量目标").font(.subheadline).foregroundStyle(.secondary) }
@@ -620,8 +625,10 @@ struct WorkflowWeekSection: View {
                         if let minutes = goal.targetMinutes { progressLine("实际专注", value: progress.actualMinutes, target: minutes, unit: "分钟") }
                     }
                 }
-            }.planCard()
-            VStack(alignment: .leading, spacing: 14) {
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if section == nil || section == .reflection {
+                VStack(alignment: .leading, spacing: 14) {
                 HStack { Text("周复盘").font(.headline); Spacer(); Button("编辑") { reflectionEditor = true }.font(.subheadline) }
                 Text(reflection?.note.isEmpty == false ? reflection!.note : "记录这一周做得好的事、遇到的问题。")
                     .font(.subheadline).foregroundStyle(.secondary)
@@ -639,7 +646,8 @@ struct WorkflowWeekSection: View {
                         Text(nextWeekNotice).font(.footnote).foregroundStyle(.secondary)
                     }
                 }
-            }.planCard()
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
         .sheet(isPresented: $nextWeekDrafts) {
             PlanDraftSheet(store: store, title: "下周草稿", subject: "按这一周的记录和“下周关注”拟的",

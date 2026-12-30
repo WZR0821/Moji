@@ -141,6 +141,42 @@ enum MojiLocalRules {
 
 /// The memo editor's text when a checklist keeps the words it was made from.
 enum MemoTextRules {
+    static func parsedChecklistItem(from rawLine: String) -> MemoChecklistItem? {
+        var line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !line.isEmpty else { return nil }
+
+        let completedPrefixes = ["- [x] ", "- [X] ", "☑︎ ", "☑ ", "✓ ", "✔ "]
+        for prefix in completedPrefixes where line.hasPrefix(prefix) {
+            line.removeFirst(prefix.count)
+            return MemoChecklistItem(
+                text: line.trimmingCharacters(in: .whitespacesAndNewlines),
+                isCompleted: true
+            )
+        }
+
+        let openPrefixes = ["- [ ] ", "☐ ", "○ ", "• "]
+        for prefix in openPrefixes where line.hasPrefix(prefix) {
+            line.removeFirst(prefix.count)
+            break
+        }
+        return MemoChecklistItem(
+            text: line.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+    }
+
+    static func switchMode(_ memo: inout MemoItem) {
+        if memo.mode == .checklist {
+            let items = memo.checklistItems.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            memo.content = noteText(from: items, original: memo.content)
+            memo.checklistItems = []
+            memo.mode = .note
+        } else {
+            memo.checklistItems = memo.content.components(separatedBy: .newlines).compactMap(parsedChecklistItem(from:))
+            memo.content = ""
+            memo.mode = .checklist
+        }
+    }
+
     /// What is saved. A checklist keeps its 原文 in `content`.
     static func normalized(title: String, content: String, mode: MemoMode) -> (title: String, content: String) {
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)

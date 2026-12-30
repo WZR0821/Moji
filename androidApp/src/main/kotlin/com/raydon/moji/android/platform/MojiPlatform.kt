@@ -151,6 +151,7 @@ class MojiAlarmReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
         try {
         val app = context.applicationContext as MojiApplication
+        app.awaitStartup()
         if (!app.settings.notificationsEnabled) return@launch
         val title = intent.getStringExtra("title") ?: "Moji"
         val isFocus = intent.action == AlarmScheduler.ACTION_POMODORO
@@ -161,7 +162,7 @@ class MojiAlarmReceiver : BroadcastReceiver() {
         } else if (!app.settings.pomodoro.value.running || app.settings.pomodoro.value.targetEpochMillis > System.currentTimeMillis() + 1000) return@launch
         if (android.os.Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return@launch
         val open = PendingIntent.getActivity(
-            context, 0, Intent(context, MainActivity::class.java).setData(android.net.Uri.parse(if (isFocus) "moji://pomodoro" else "moji://plans")),
+            context, 0, Intent(context, MainActivity::class.java).setData(android.net.Uri.parse(if (isFocus) "moji://pomodoro" else "moji://plan?id="+android.net.Uri.encode(intent.getStringExtra("id")))),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(
@@ -186,6 +187,7 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
             val app = context.applicationContext as MojiApplication
+            app.awaitStartup()
             AlarmScheduler.reconcilePlans(context, app.repository.freshSnapshot().checkInItems)
             val focus = app.settings.pomodoro.value
             if (focus.running && focus.targetEpochMillis > System.currentTimeMillis()) {

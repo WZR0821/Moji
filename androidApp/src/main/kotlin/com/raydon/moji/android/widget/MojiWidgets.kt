@@ -33,7 +33,9 @@ abstract class BaseMojiWidget : AppWidgetProvider() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val snapshot = (context.applicationContext as MojiApplication).repository.freshSnapshot()
+                val app = context.applicationContext as MojiApplication
+                app.awaitStartup()
+                val snapshot = app.repository.freshSnapshot()
                 ids.forEach { id ->
                     val views = render(context, snapshot)
                     if (this@BaseMojiWidget is PlanWidgetProvider) {
@@ -48,11 +50,18 @@ abstract class BaseMojiWidget : AppWidgetProvider() {
         }
     }
 
-    protected fun base(context: Context, title: String): RemoteViews {
+    protected fun eventLink(id:String?)=if(id==null) "moji://countdowns" else "moji://countdowns?id="+android.net.Uri.encode(id)
+    protected fun RemoteViews.bindEvents(context:Context,ids:List<String>) {
+        listOf(R.id.widget_line_1,R.id.widget_line_2,R.id.widget_line_3).zip(ids).forEach{(line,id)->
+            val link=Intent(context,MainActivity::class.java).setData(android.net.Uri.parse(eventLink(id)))
+            setOnClickPendingIntent(line,PendingIntent.getActivity(context,id.hashCode(),link,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+        }
+    }
+    protected fun base(context: Context, title: String, url:String="moji://today"): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_board)
         views.setTextViewText(R.id.widget_title, title)
         val open = PendingIntent.getActivity(
-            context, title.hashCode(), Intent(context, MainActivity::class.java),
+            context, title.hashCode(), Intent(context, MainActivity::class.java).setData(android.net.Uri.parse(url)),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         views.setOnClickPendingIntent(R.id.widget_root, open)
@@ -92,7 +101,8 @@ class CountdownWidgetProvider : BaseMojiWidget() {
             .filter { it.second >= 0 }
             .sortedWith(compareByDescending<Pair<com.raydon.moji.core.CountdownEvent, Int>> { it.first.isPinned }.thenBy { it.second })
             .take(3)
-        return base(context, "倒数日").apply {
+        return base(context, "倒数日",eventLink(events.firstOrNull()?.first?.id)).apply {
+            bindEvents(context,events.map{it.first.id})
             bindLines(this, events.map { "${it.first.title} · ${if (it.second == 0) "今天" else "还有 ${it.second} 天"}" })
         }
     }
@@ -108,7 +118,8 @@ class AnniversaryWidgetProvider : BaseMojiWidget() {
             .filter { it.second < 0 }
             .sortedByDescending { it.second }
             .take(3)
-        return base(context, "纪念日").apply {
+        return base(context, "纪念日",eventLink(events.firstOrNull()?.first?.id)).apply {
+            bindEvents(context,events.map{it.first.id})
             bindLines(this, events.map { "${it.first.title} · 已经 ${-it.second} 天" })
         }
     }
@@ -120,6 +131,7 @@ class WidgetActionReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val app = context.applicationContext as MojiApplication
+                app.awaitStartup()
                 val snapshot = app.repository.freshSnapshot()
                 when (intent.action) {
                     ACTION_TOGGLE_FIRST -> snapshot.checkInItems

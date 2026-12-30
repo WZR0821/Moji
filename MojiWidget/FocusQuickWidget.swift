@@ -154,6 +154,7 @@ struct PlanBoardWidget: Widget {
             provider: PlanBoardProvider()
         ) { entry in
             PlanBoardView(entry: entry)
+                .widgetURL(MojiDeepLink.checklist)
                 .containerBackground(for: .widget) {
                     WidgetInkBackground()
                 }

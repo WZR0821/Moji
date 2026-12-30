@@ -309,6 +309,12 @@ final class CalendarSyncService {
 @MainActor
 final class PlanStore: ObservableObject {
     @Published private(set) var snapshot: PlanSnapshot
+    @Published private(set) var countUp: CountUpSession?
+    @Published private(set) var pendingMemoDeletions: Set<UUID> = []
+    @Published private(set) var memoWriteError: String?
+    private var memoChanges = MemoChanges()
+    private var memoDeadlineTask: Task<Void, Never>?
+    private var memoJournal: MemoDraftJournal?
     @Published private(set) var workflowUndo: PlanWorkflowUndo?
     @Published var workflowNotice: String?
     /// The last accepted draft, kept until its notice goes away.
@@ -322,6 +328,10 @@ final class PlanStore: ObservableObject {
 
     init(snapshot: PlanSnapshot? = nil) {
         self.snapshot = snapshot ?? SharedPersistence.load()
+        if snapshot == nil {
+            countUp = CountUpSession.restore(from: SharedPersistence.sharedDefaults, snapshot: self.snapshot)
+            recoverMemoDrafts()
+        }
     }
 
     var records: [TimeRecord] { snapshot.records }
@@ -329,6 +339,77 @@ final class PlanStore: ObservableObject {
     var countdowns: [CountdownEvent] { snapshot.countdowns }
     var memos: [MemoItem] { snapshot.memos }
     var activeSession: ActiveSession? { snapshot.activeSession }
+
+    func agenda(now: Date = Date(), calendar: Calendar = .current) -> PlanAgenda {
+        PlanAgenda(checkInItems, now: now, carriesOver: PlanSettingsKeys.carriesOverUnfinishedPlans,
+                   calendar: calendar, focusedID: focusBlockedPlanID ?? activeSession?.checkInItemID)
+    }
+
+    @discardableResult
+    func resolveHeldPlan(_ id: UUID, as decision: PlanAgenda.Decision, now: Date = Date()) -> Bool {
+        var changed = false
+        let result = SharedPersistence.mutateReportingCommit { state in
+            changed = PlanAgenda.resolve(id, as: decision, in: &state, now: now,
+                                         carriesOver: PlanSettingsKeys.carriesOverUnfinishedPlans,
+                                         blockedID: focusBlockedPlanID)
+        }
+        guard result.didSave else { return false }
+        snapshot = result.snapshot
+        if changed {
+            refreshPlanNotifications()
+            reloadWidgets()
+        }
+        return changed
+    }
+
+    /// Only publish the new rows after the existing persistence transaction has committed.
+    func writeBatch(_ batch: MojiWriting.Batch) -> Bool {
+        guard !batch.ids.isEmpty else { return false }
+        let result = SharedPersistence.mutateReportingCommit { state in
+            let known = Set(state.checkInItems.map(\.id) + state.memos.map(\.id))
+            state.checkInItems.append(contentsOf: batch.plans.filter { !known.contains($0.id) })
+            state.memos.insert(contentsOf: batch.notes.filter { !known.contains($0.id) }, at: 0)
+        }
+        guard result.didSave else { return false }
+        snapshot = result.snapshot
+        if !batch.plans.isEmpty { refreshPlanNotifications() }
+        reloadWidgets()
+        return true
+    }
+
+    func removeForWriting(_ id: UUID) -> MojiRemovedPlan? {
+        guard !isBeingFocused(id) else { return nil }
+        var undo: MojiRemovedPlan?
+        let result = SharedPersistence.mutateReportingCommit { state in
+            guard state.activeSession?.checkInItemID != id, let item = state.checkInItems.first(where: { $0.id == id }) else { return }
+            undo = MojiRemovedPlan(item: item, records: state.records.filter { $0.checkInItemID == id })
+            state.checkInItems.removeAll { $0.id == id }
+            state.records.removeAll { $0.checkInItemID == id }
+        }
+        guard result.didSave, let undo else { return nil }
+        snapshot = result.snapshot
+        clearPomodoroLink(matching: id)
+        refreshPlanNotifications()
+        reloadWidgets()
+        return undo
+    }
+
+    func restoreForWriting(_ undo: MojiRemovedPlan) -> Bool {
+        var restored = false
+        let result = SharedPersistence.mutateReportingCommit { state in
+            guard !state.checkInItems.contains(where: { $0.id == undo.item.id }) else { return }
+            state.checkInItems.append(undo.item)
+            let existing = Set(state.records.map(\.id))
+            state.records.append(contentsOf: undo.records.filter { !existing.contains($0.id) })
+            restored = true
+        }
+        guard result.didSave && restored else { return false }
+        snapshot = result.snapshot
+        refreshPlanNotifications()
+        reloadWidgets()
+        return true
+    }
+
 
     func mutateWorkflow(_ change: (inout PlanSnapshot) -> Void) {
         snapshot = SharedPersistence.mutate(change)
@@ -398,10 +479,10 @@ final class PlanStore: ObservableObject {
     func batchPlans(_ ids: Set<UUID>, day: Date? = nil, category: RecordCategory? = nil,
                     archived: Bool? = nil, nextWeekOf: Date? = nil) {
         var result: PlanWorkflowUndo?
-        let blocked = UUID(uuidString: SharedPersistence.sharedDefaults.string(forKey: PomodoroStorageKeys.linkedPlanID) ?? "")
+        let blocked = focusBlockedPlanID
         mutateWorkflow { state in
             result = PlanWorkflow.batch(in: &state, ids: ids, day: day, category: category,
-                archived: archived, nextWeekOf: nextWeekOf, blockedID: isPomodoroFocusActive ? blocked : nil)
+                archived: archived, nextWeekOf: nextWeekOf, blockedID: blocked)
         }
         if let undo = result, !undo.before.isEmpty {
             workflowUndo = PlanWorkflowUndo(before: undo.before.map(SharedPersistence.roundTrip),
@@ -415,7 +496,7 @@ final class PlanStore: ObservableObject {
     func undoWorkflow() {
         guard let undo = workflowUndo else { return }
         var count = 0
-        let blocked = isPomodoroFocusActive ? UUID(uuidString: SharedPersistence.sharedDefaults.string(forKey: PomodoroStorageKeys.linkedPlanID) ?? "") : nil
+        let blocked = focusBlockedPlanID
         mutateWorkflow { count = undo.apply(to: &$0, blockedID: blocked) }
         workflowUndo = nil
         workflowNotice = "已撤销 \(count) 个计划的整理；后续已修改的计划保持不变"
@@ -475,18 +556,20 @@ final class PlanStore: ObservableObject {
         draftNoticeID = UUID()
     }
 
-    /// Being timed right now, by the plan's own session or by the pomodoro:
-    /// a draft does not archive or rewrite such a plan.
+    private var focusBlockedPlanID: UUID? {
+        if let countUp { return countUp.planID }
+        guard isPomodoroFocusActive else { return nil }
+        return UUID(uuidString: SharedPersistence.sharedDefaults.string(forKey: PomodoroStorageKeys.linkedPlanID) ?? "")
+    }
+
     func isBeingFocused(_ id: UUID) -> Bool {
-        if snapshot.activeSession?.checkInItemID == id { return true }
-        return isPomodoroFocusActive
-            && SharedPersistence.sharedDefaults.string(forKey: PomodoroStorageKeys.linkedPlanID) == id.uuidString
+        snapshot.activeSession?.checkInItemID == id || focusBlockedPlanID == id
     }
 
     func undoDrafts() {
         guard let undo = draftUndo else { return }
         var count = 0
-        let blocked = isPomodoroFocusActive ? UUID(uuidString: SharedPersistence.sharedDefaults.string(forKey: PomodoroStorageKeys.linkedPlanID) ?? "") : nil
+        let blocked = focusBlockedPlanID
         mutateWorkflow { count = undo.apply(to: &$0, blockedID: blocked) }
         draftUndo = nil
         if let id = draftWriteID { AIWriteLog.shared.markUndone(id) }
@@ -500,7 +583,7 @@ final class PlanStore: ObservableObject {
     func undoWrite(_ id: UUID) -> String? {
         guard let entry = AIWriteLog.shared.entry(id), !entry.undone else { return nil }
         var count = 0
-        let blocked = isPomodoroFocusActive ? UUID(uuidString: SharedPersistence.sharedDefaults.string(forKey: PomodoroStorageKeys.linkedPlanID) ?? "") : nil
+        let blocked = focusBlockedPlanID
         mutateWorkflow { count = entry.undo.apply(to: &$0, blockedID: blocked) }
         AIWriteLog.shared.markUndone(id)
         if draftWriteID == id {
@@ -544,8 +627,77 @@ final class PlanStore: ObservableObject {
         PomodoroSharedState.hasActiveFocusClaim()
     }
 
+    // MARK: - Stopwatch. Only transitions write defaults, never a display tick.
+
+    @discardableResult
+    func startCountUp(planID: UUID? = nil, at date: Date = Date()) -> Bool {
+        guard countUp == nil else { return false }
+        let defaults = SharedPersistence.sharedDefaults
+        let started: CountUpSession? = SharedPersistence.withCurrentSnapshot { state in
+            guard state.activeSession == nil, !isPomodoroFocusActive,
+                  !defaults.bool(forKey: PomodoroStorageKeys.running),
+                  defaults.integer(forKey: PomodoroStorageKeys.accumulated) == 0,
+                  defaults.data(forKey: PomodoroStorageKeys.countUp) == nil else { return nil }
+            var linked: CheckInItem?
+            if let planID {
+                let day = PlanAgenda(state.checkInItems, now: date, carriesOver: PlanSettingsKeys.carriesOverUnfinishedPlans).today
+                linked = (day.daytime + day.evening).first { $0.id == planID && $0.status == .planned }
+                guard linked != nil else { return nil }
+            }
+            let session = CountUpSession(at: date, plan: linked)
+            guard let data = try? JSONEncoder().encode(session) else { return nil }
+            defaults.set(data, forKey: PomodoroStorageKeys.countUp)
+            defaults.synchronize()
+            return session
+        }
+        countUp = started
+        return started != nil
+    }
+
+    func pauseCountUp(at date: Date = Date()) {
+        guard var timer = countUp, timer.isRunning else { return }
+        timer.pause(at: date)
+        updateCountUp(timer)
+    }
+
+    func resumeCountUp(at date: Date = Date()) {
+        guard var timer = countUp, !timer.isRunning else { return }
+        timer.resume(at: date)
+        updateCountUp(timer)
+    }
+
+    private func updateCountUp(_ timer: CountUpSession?) {
+        let defaults = SharedPersistence.sharedDefaults
+        if let timer {
+            guard let data = try? JSONEncoder().encode(timer) else { return }
+            defaults.set(data, forKey: PomodoroStorageKeys.countUp)
+        } else {
+            defaults.removeObject(forKey: PomodoroStorageKeys.countUp)
+        }
+        countUp = timer
+    }
+
+    func finishCountUp(at date: Date = Date()) {
+        guard let timer = countUp else { return }
+        if timer.seconds(at: date) > 0 {
+            let result = SharedPersistence.mutateReportingCommit { timer.finish(in: &$0, at: date) }
+            guard result.didSave else { return }
+            snapshot = result.snapshot
+            reloadWidgets()
+        }
+        updateCountUp(nil)
+    }
+
     func reload() {
         snapshot = SharedPersistence.load()
+        // The timer may have been suspended for the entire undo interval.
+        if !memoChanges.deletions.isEmpty {
+            let requests = memoChanges.deletionRequests
+            let current = memos
+            if updateMemoDeletions({ $0.resumeDeletions(requests, matching: current, now: Date(), tick: .now) }) {
+                _ = commitMemoChanges(flushEdits: false)
+            }
+        }
         refreshPlanNotifications()
     }
 
@@ -561,7 +713,7 @@ final class PlanStore: ObservableObject {
         checkInItemID: UUID? = nil,
         plannedDurationMinutes: Int? = nil
     ) {
-        guard snapshot.activeSession == nil, !isPomodoroFocusActive else { return }
+        guard snapshot.activeSession == nil, !isPomodoroFocusActive, countUp == nil else { return }
         let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         snapshot = SharedPersistence.mutate { state in
             state.activeSession = ActiveSession(
@@ -956,23 +1108,167 @@ final class PlanStore: ObservableObject {
     }
 
     func importBackup(_ data: Data) throws {
+        guard countUp == nil else {
+            throw NSError(domain: "Moji", code: 1, userInfo: [NSLocalizedDescriptionKey: "请先结束当前计时，再恢复备份"])
+        }
+        guard flushMemoEdits(), let memoJournal else { throw CocoaError(.fileWriteUnknown) }
+        _ = try SharedPersistence.previewBackup(data)
+        try memoJournal.invalidateForRestore(&memoChanges)
+        scheduleMemoChanges()
         snapshot = try SharedPersistence.importBackup(data)
         refreshPlanNotifications()
         reloadWidgets()
     }
 
+    // MARK: - Autosaving editor. The existing explicit save/cancel editor stays opt-in.
+
+    var visibleMemos: [MemoItem] { memos.filter { !pendingMemoDeletions.contains($0.id) } }
+
+    private func recoverMemoDrafts() {
+        do {
+            let application = try FileManager.default.url(for: .applicationSupportDirectory,
+                in: .userDomainMask, appropriateFor: nil, create: true)
+            let journal = MemoDraftJournal(directory: application.appendingPathComponent("MemoDrafts", isDirectory: true))
+            let drafts = try journal.recover()
+            memoJournal = journal
+            for draft in drafts {
+                memoChanges.edit(draft, at: draft.updatedAt, tick: .now)
+            }
+            let current = memos
+            try journal.recoverDeletions(&memoChanges, matching: current)
+        } catch {
+            memoWriteError = "备忘草稿或待删除记录暂时无法读取"
+        }
+        // This also schedules the remainder of a not-yet-expired undo window.
+        flushMemoEdits()
+    }
+
+    /// Supply the same id throughout an edit, including for a newly created note.
+    func editMemo(_ memo: MemoItem, at date: Date = Date()) {
+        memoChanges.edit(memo, at: date, tick: .now)
+        checkpointMemoDrafts()
+        scheduleMemoChanges()
+    }
+
+    @discardableResult
+    private func checkpointMemoDrafts() -> Bool {
+        do {
+            try memoJournal?.publish(memoChanges.drafts)
+            return true
+        } catch {
+            memoWriteError = "备忘草稿暂时无法写入"
+            return false
+        }
+    }
+
+    /// Backgrounding, export and other flushes never end a temporarily empty edit.
+    @discardableResult
+    func flushMemoEdits() -> Bool {
+        commitMemoChanges(flushEdits: true)
+    }
+
+    /// Only the editor that actually closed can turn its cleared text into a deletion.
+    @discardableResult
+    func finishMemoEditing(id: UUID) -> Bool {
+        guard flushMemoEdits() else { return false }
+        guard memoChanges.cleared.contains(id) else { return true }
+        let stored = memos.first { $0.id == id }
+        guard checkpointMemoDrafts() else { return false }
+        return updateMemoDeletions { $0.finishEditing(id, stored: stored, tick: .now) }
+    }
+
+    @discardableResult
+    func requestMemoDeletion(id: UUID) -> Bool {
+        guard flushMemoEdits(), let stored = memos.first(where: { $0.id == id }),
+              checkpointMemoDrafts() else { return false }
+        return updateMemoDeletions { $0.requestDelete(stored, tick: .now) }
+    }
+
+    @discardableResult
+    func undoMemoDeletion(id: UUID) -> Bool {
+        var undone = false
+        let saved = updateMemoDeletions { undone = $0.undo(id, tick: .now) }
+        return saved && undone
+    }
+
+    private func updateMemoDeletions(_ update: (inout MemoChanges) -> Void) -> Bool {
+        do {
+            guard let memoJournal else { throw CocoaError(.fileWriteUnknown) }
+            try memoJournal.updateDeletions(&memoChanges, update)
+            scheduleMemoChanges()
+            return true
+        } catch {
+            memoWriteError = "备忘删除或撤销未能保存，请检查可用空间"
+            return false
+        }
+    }
+
+    private func scheduleMemoChanges() {
+        let pending = Set(memoChanges.deletions.keys)
+        if pendingMemoDeletions != pending { pendingMemoDeletions = pending }
+        memoDeadlineTask?.cancel()
+        memoDeadlineTask = nil
+        guard let deadline = memoChanges.nextDeadline else { return }
+        memoDeadlineTask = Task { [weak self] in
+            do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
+            guard !Task.isCancelled else { return }
+            _ = self?.commitMemoChanges(flushEdits: false)
+        }
+    }
+
+    private func commitMemoChanges(flushEdits: Bool) -> Bool {
+        let batch = memoChanges.due(at: .now, flushEdits: flushEdits)
+        if batch.isEmpty {
+            scheduleMemoChanges()
+            return true
+        }
+        let result = SharedPersistence.mutateReportingCommit { batch.apply(to: &$0) }
+        guard result.didSave else {
+            // No retry loop on a full disk or a newer schema. Retain the journal.
+            memoDeadlineTask?.cancel()
+            pendingMemoDeletions.subtract(batch.deletes.keys)
+            memoWriteError = "备忘未能保存，请检查可用空间和数据版本"
+            return false
+        }
+        memoChanges.committed(batch)
+        memoWriteError = nil
+        // A kill between the snapshot commit and this cleanup is safe. Replay
+        // requires the same memo to still exist, and never inserts its old text.
+        if !batch.deletes.isEmpty {
+            do { try memoJournal?.saveDeletions(memoChanges.deletionRequests) }
+            catch { memoWriteError = "待删除记录暂时无法清理" }
+        }
+        checkpointMemoDrafts()
+        snapshot = result.snapshot
+        scheduleMemoChanges()
+        reloadWidgets()
+        return true
+    }
+
+    private func supersedeMemoChanges(id: UUID) {
+        guard memoChanges.edits[id] != nil || memoChanges.deletions[id] != nil || memoChanges.cleared.contains(id) else { return }
+        if updateMemoDeletions({ $0.forget(id) }) { checkpointMemoDrafts() }
+    }
+
     func saveMemo(_ memo: MemoItem) {
-        snapshot = SharedPersistence.mutate { state in
+        let result = SharedPersistence.mutateReportingCommit { state in
             if let index = state.memos.firstIndex(where: { $0.id == memo.id }) {
                 state.memos[index] = memo
             } else {
                 state.memos.append(memo)
             }
         }
+        guard result.didSave else {
+            memoWriteError = "备忘未能保存，请检查可用空间和数据版本"
+            return
+        }
+        snapshot = result.snapshot
+        supersedeMemoChanges(id: memo.id)
         reloadWidgets()
     }
 
     func toggleMemoPin(id: UUID, at date: Date = Date()) {
+        guard flushMemoEdits() else { return }
         snapshot = SharedPersistence.mutate { state in
             guard let index = state.memos.firstIndex(where: { $0.id == id }) else { return }
             state.memos[index].isPinned.toggle()
@@ -982,9 +1278,15 @@ final class PlanStore: ObservableObject {
     }
 
     func deleteMemo(id: UUID) {
-        snapshot = SharedPersistence.mutate { state in
+        let result = SharedPersistence.mutateReportingCommit { state in
             state.memos.removeAll { $0.id == id }
         }
+        guard result.didSave else {
+            memoWriteError = "备忘未能删除，请检查可用空间和数据版本"
+            return
+        }
+        snapshot = result.snapshot
+        supersedeMemoChanges(id: id)
         reloadWidgets()
     }
 

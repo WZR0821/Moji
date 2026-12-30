@@ -4,13 +4,13 @@
 
 - JDK 17
 - Android SDK 36
-- 完整 Xcode；若 Xcode 不在 `/Applications`，设置 `DEVELOPER_DIR`
+- Xcode 26.3，使用 `~/Downloads/Xcode-26.3.app`，iOS 最低版本仍为 17
 
 本机示例：
 
 ```bash
-export JAVA_HOME=/Users/Shared/MojiToolchains/jdk17-ascii/Contents/Home
-export DEVELOPER_DIR="$HOME/Downloads/Xcode.app/Contents/Developer"
+export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
+export DEVELOPER_DIR="$HOME/Downloads/Xcode-26.3.app/Contents/Developer"
 ```
 
 ## 常用命令
@@ -27,7 +27,7 @@ export DEVELOPER_DIR="$HOME/Downloads/Xcode.app/Contents/Developer"
 
 ## 签名
 
-`Scripts/create_android_keystore.sh` 首次生成 `/Users/Shared/MojiKeystore/moji-release.jks`，恢复信息保存在同目录的 `RECOVERY.txt`，两者权限均为仅当前用户可读。仓库里的 `keystore.properties` 被忽略。
+首次创建独立签名时可用 `MOJI_KEYSTORE_DIR` 指定本机保管目录。`Scripts/create_android_keystore.sh` 首次生成 `$MOJI_KEYSTORE_DIR/moji-release.jks`，恢复信息保存在同目录的 `RECOVERY.txt`，两者权限均为仅当前用户可读。仓库里的 `keystore.properties` 被忽略。
 
 密钥丢失后无法更新已安装的 Android App，必须离线备份。iOS 产物保持未签名，证书与描述文件不进入仓库。
 
@@ -49,4 +49,4 @@ MOJI_IOS_DESTINATION='platform=iOS Simulator,id=<SIMULATOR_UUID>' ./Scripts/veri
 
 本次从包含 1.4.1 未提交修改的工作区完成开发，未自动创建 Git 提交。为保留旧产物，分别调用 Gradle／Xcode 到独立构建目录，并输出新的版本化文件；这些是工作区构建，不是 `release.sh` 的提交来源归档。
 
-Android 可添加 `-PmojiBuildRoot=/absolute/isolated/path` 将模块缓存移出 iCloud 同步目录，避免冲突副本导致重复 class。本次目录为 `/Users/Shared/MojiBuilds/1.5.0`；iOS 设备构建目录为 `build/1.5.0-release-ios`。此设置不改变包名、版本或签名身份。
+Android 可添加 `-PmojiBuildRoot=/absolute/isolated/path` 将模块缓存移出 iCloud 同步目录，避免冲突副本导致重复 class。本次目录为 `<build-root>/1.5.0`；iOS 设备构建目录为 `build/1.5.0-release-ios`。此设置不改变包名、版本或签名身份。

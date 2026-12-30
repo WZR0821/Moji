@@ -1,0 +1,26 @@
+{
+  "images": [
+    {
+      "filename": "InkTabRi.png",
+      "idiom": "universal",
+      "scale": "1x"
+    },
+    {
+      "filename": "InkTabRi@2x.png",
+      "idiom": "universal",
+      "scale": "2x"
+    },
+    {
+      "filename": "InkTabRi@3x.png",
+      "idiom": "universal",
+      "scale": "3x"
+    }
+  ],
+  "properties": {
+    "template-rendering-intent": "template"
+  },
+  "info": {
+    "version": 1,
+    "author": "xcode"
+  }
+}

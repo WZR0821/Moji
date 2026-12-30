@@ -13,6 +13,7 @@ by tapping the real UI, and each result is checked in the database.
 """
 import datetime as dt
 import json
+import os
 from pathlib import Path
 import re
 import sqlite3
@@ -25,7 +26,8 @@ from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build/1.6.1-qa/manual"
-ADB = "/Users/Shared/JerreaderAndroidSdk/platform-tools/adb"
+SDK = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+ADB = str(Path(SDK) / "platform-tools" / "adb") if SDK else "adb"
 SERIAL = "emulator-5556"
 PACKAGE = "com.raydon.moji.android"
 REPEATING = "整理 1.6.0 发布说明"   # weekly plan in the fixture

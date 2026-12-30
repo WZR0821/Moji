@@ -7,6 +7,24 @@
         <item name="android:windowLightStatusBar">true</item>
     </style>
 
+    <!-- Platform pickers live outside the Compose MaterialTheme. Match the in-app appearance. -->
+    <style name="MojiPaperPickerLight" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorBackgroundFloating">#FFFEFB</item>
+        <item name="android:colorBackground">#F7F4ED</item>
+        <item name="android:textColorPrimary">#242321</item>
+        <item name="android:textColorSecondary">#6D6962</item>
+        <item name="android:colorAccent">#242321</item>
+        <item name="android:colorControlActivated">#242321</item>
+    </style>
+    <style name="MojiPaperPickerDark" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorBackgroundFloating">#22201D</item>
+        <item name="android:colorBackground">#11100E</item>
+        <item name="android:textColorPrimary">#EDE8DB</item>
+        <item name="android:textColorSecondary">#ABA394</item>
+        <item name="android:colorAccent">#EDE8DB</item>
+        <item name="android:colorControlActivated">#EDE8DB</item>
+    </style>
+
     <!-- 分享 receiver: nothing of its own on screen while it hands the item to 墨记. -->
     <style name="Theme.Moji.Translucent" parent="android:style/Theme.Translucent.NoTitleBar">
         <item name="android:windowNoTitle">true</item>

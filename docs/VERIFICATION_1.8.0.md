@@ -20,18 +20,18 @@
 
 | 检查 | 实际结果 | 证据 |
 | --- | --- | --- |
-| iOS 单元测试 | 170 项通过，0 失败（20:54–20:57）。新增的 21 项里，`testReadingDuringSaveNotificationDoesNotWaitOnItself` 是卡死的回归测试，其余是 AI 的解析、日期、草稿撤销和设置存取 | `/Users/Shared/MojiBuilds/ai-queue/ios-tests.log`，结果包 `tests.xcresult` |
-| iOS 卡死重放 | 21:00–21:05，首页两个 AI 录入状态各冷启动 8 次，每次 8 秒后截图，与原来卡住的那一帧比对，并检查“稿”字印是否出现：16 次都正常，0 次卡住 | `/Users/Shared/MojiBuilds/ai-queue/ios-diag.log`，截图在 `diag3/` |
-| iOS 设备 Release | 构建成功（21:29–21:32），0 错误 0 警告 | `/Users/Shared/MojiBuilds/1.8.0-queue/ios-release.log` |
+| iOS 单元测试 | 170 项通过，0 失败（20:54–20:57）。新增的 21 项里，`testReadingDuringSaveNotificationDoesNotWaitOnItself` 是卡死的回归测试，其余是 AI 的解析、日期、草稿撤销和设置存取 | `<build-root>/ai-queue/ios-tests.log`，结果包 `tests.xcresult` |
+| iOS 卡死重放 | 21:00–21:05，首页两个 AI 录入状态各冷启动 8 次，每次 8 秒后截图，与原来卡住的那一帧比对，并检查“稿”字印是否出现：16 次都正常，0 次卡住 | `<build-root>/ai-queue/ios-diag.log`，截图在 `diag3/` |
+| iOS 设备 Release | 构建成功（21:29–21:32），0 错误 0 警告 | `<build-root>/1.8.0-queue/ios-release.log` |
 | IPA 校验 | ZIP 校验通过；App 和小组件都是 1.8.0（46），都是临时签名，签名里都有 `group.com.raydon.minuteplan`；没有描述文件 | 本节下方 |
-| Android 调试包与单元测试 | 每次改完代码各编一次，都成功，每次 App 单元测试都是 60 项通过、0 失败（AI 设置 8 项、AI 草稿 14 项、原有 38 项）：第一轮截图用 21:56–21:58 的包，第二轮用 22:28–22:30 的包；22:45–22:47 加上识字入口、联网权限和面板高度；22:47–22:48 改已添加行和「高级」箭头，第三轮截图和识字检查用这一版 | `/Users/Shared/MojiBuilds/1.8.0-queue/` 下的 `android-debug-2-pass.log`、`android-debug-3-pass.log`、`android-debug.log`（第二轮那次的日志被下一次覆盖了），结果 XML 在 `/Users/Shared/MojiBuilds/1.8.0/androidApp/test-results/` |
-| Android 签名正式包 | 22:54–22:58 一次 Gradle：core 单元测试 38 项通过、0 失败（这次新跑）；App 单元测试 60 项，Gradle 判定输入没变，沿用 22:48 那次的结果（60 项通过、0 失败）；APK 和 AAB 构建成功。apksigner 校验通过（v2 签名），证书 SHA-256 `34ea9040…3a97`，与 1.7.0 相同；包名 `com.raydon.moji.android`，1.8.0（46），targetSdk 36，权限里有 `INTERNET`；AAB 的 ZIP 校验通过。APK 59.7 MB（1.7.0 是 14.7 MB），其中 ML Kit 四种架构的识字库约 39 MB | `/Users/Shared/MojiBuilds/1.8.0-queue/android-release.log`，结果 XML 在 `/Users/Shared/MojiBuilds/1.8.0/{core,androidApp}/test-results/` |
-| 正式包冒烟 | 22:58–23:00，在只读模拟器上先卸载再装正式 APK（安装前核对了 SHA-256），冷启动 `TotalTime` 2759 ms；进程在，本包相关的崩溃日志 0 行；装上的是 1.8.0（46）。启动后是空数据的首页，没有混进示例数据 | `/Users/Shared/MojiBuilds/1.8.0-queue/android-smoke.log`，截图和日志在 `build/1.8.0-qa/release-smoke/` |
+| Android 调试包与单元测试 | 每次改完代码各编一次，都成功，每次 App 单元测试都是 60 项通过、0 失败（AI 设置 8 项、AI 草稿 14 项、原有 38 项）：第一轮截图用 21:56–21:58 的包，第二轮用 22:28–22:30 的包；22:45–22:47 加上识字入口、联网权限和面板高度；22:47–22:48 改已添加行和「高级」箭头，第三轮截图和识字检查用这一版 | `<build-root>/1.8.0-queue/` 下的 `android-debug-2-pass.log`、`android-debug-3-pass.log`、`android-debug.log`（第二轮那次的日志被下一次覆盖了），结果 XML 在 `<build-root>/1.8.0/androidApp/test-results/` |
+| Android 签名正式包 | 22:54–22:58 一次 Gradle：core 单元测试 38 项通过、0 失败（这次新跑）；App 单元测试 60 项，Gradle 判定输入没变，沿用 22:48 那次的结果（60 项通过、0 失败）；APK 和 AAB 构建成功。apksigner 校验通过（v2 签名），证书 SHA-256 `34ea9040…3a97`，与 1.7.0 相同；包名 `com.raydon.moji.android`，1.8.0（46），targetSdk 36，权限里有 `INTERNET`；AAB 的 ZIP 校验通过。APK 59.7 MB（1.7.0 是 14.7 MB），其中 ML Kit 四种架构的识字库约 39 MB | `<build-root>/1.8.0-queue/android-release.log`，结果 XML 在 `<build-root>/1.8.0/{core,androidApp}/test-results/` |
+| 正式包冒烟 | 22:58–23:00，在只读模拟器上先卸载再装正式 APK（安装前核对了 SHA-256），冷启动 `TotalTime` 2759 ms；进程在，本包相关的崩溃日志 0 行；装上的是 1.8.0（46）。启动后是空数据的首页，没有混进示例数据 | `<build-root>/1.8.0-queue/android-smoke.log`，截图和日志在 `build/1.8.0-qa/release-smoke/` |
 | 中途的一次失败 | 21:55 调试包编译失败：`AIDraftViews.kt:85` 草稿底纹的修饰函数用了 `composed` 却没有导入（`Unresolved reference 'composed'`，连带 86、87 行报 `@Composable invocations can only happen…`）。补上导入后 21:56–21:58 重编通过，没有重试同一份代码 | 失败日志被下一次构建覆盖，错误原文如左；通过的那次是 `android-debug-2-pass.log` |
 
 打 IPA 的脚本最后打印了一句“不是临时签名”，是脚本自己的判断写错了：用 `codesign -dv` 看，App 和小组件的签名都是 `adhoc`，分组权限也在。已核对，包本身没有问题。
 
-iOS 的测试、截图和重放都用模拟器 "Moji 1.5.0 QA"（iOS 18.2，`4DB16103`），没有克隆出别的模拟器。iOS 测试跑在升版本号之前，代码在那之后只改了版本号。Android 用只读、不存快照的 API 36 模拟器 `JerreaderM0_API36`，截图时把屏幕设成 1179×2556、密度 480，与 iOS 模拟器同为 393×852 pt 的 3 倍图。两台模拟器没有同时开过。
+iOS 的测试、截图和重放都用模拟器 "Moji 1.5.0 QA"，没有克隆出别的模拟器。iOS 测试跑在升版本号之前，代码在那之后只改了版本号。Android 用只读、不存快照的 API 36 模拟器 `JerreaderM0_API36`，截图时把屏幕设成 1179×2556、密度 480，与 iOS 模拟器同为 393×852 pt 的 3 倍图。两台模拟器没有同时开过。
 
 安装包（`dist/` 下，SHA-256）：
 
@@ -45,7 +45,7 @@ iOS 的测试、截图和重放都用模拟器 "Moji 1.5.0 QA"（iOS 18.2，`4DB
 
 29 个状态覆盖：AI 关闭时的计划页和设置首页，「AI 模型」页（未填密钥、已就绪），以及换模型、添加供应商、预设供应商、自定义 API、使用说明、供应商详情、模型详情；首页录入的建议、拆分和已应用；拆成步骤（普通、顺延、出错）；从文字添加（输入和草稿）；按这句话筛选（输入和已应用）；起草复盘（草稿和放进两栏后）；拟下周草稿；整理成清单（草稿和已应用）；备忘转计划的逐行预填；拟准备计划（提示和草稿）。
 
-截图脚本是 `/Users/Shared/MojiBuilds/1.8.0-queue/android_ai_capture.py`（iOS 是 `ai-queue/ios_capture.py`，名字一一对应）。每张都是一次冷启动，用调试包的启动参数直接进到那个状态。
+截图脚本是 `<build-root>/1.8.0-queue/android_ai_capture.py`（iOS 是 `ai-queue/ios_capture.py`，名字一一对应）。每张都是一次冷启动，用调试包的启动参数直接进到那个状态。
 
 **第一轮**找出的差异，都量过：
 
@@ -85,7 +85,7 @@ iOS 的测试、截图和重放都用模拟器 "Moji 1.5.0 QA"（iOS 18.2，`4DB
 
 调试包里加了一个只在调试时生效的入口：把一张图片放进 App 自己的文件夹，用启动参数 `moji_qa_route=ai-import-ocr` 打开「从文字或截图添加」，就直接拿这张图走一遍和“选截图”相同的识别流程（`LocalTextRecognizer`，ML Kit 中文模型）。
 
-22:49–22:53 在模拟器里用 iOS 计划页的截图（`off-plans-light.png`）试了一次。识别出的文字填进了输入框，「整理」随之可点，截图是 `/Users/Shared/MojiBuilds/1.8.0-queue/shots-round3/import-ocr-light.png`。大部分文字认对了（如“今日计划”“11月20日星期五”“结转示例:移至下周时保留原计划。”“整理1.6.0发布说明”），也有错认：“归纳”认成“归納”，“写下一件要做的事”漏了“要”，状态栏和图标认出几处杂字。本该同时读出的 `MojiQA` 日志，因为脚本里 `logcat -s MojiQA:*` 没加引号被 zsh 当成通配符，没读出来，结果以截图为准。
+22:49–22:53 在模拟器里用 iOS 计划页的截图（`off-plans-light.png`）试了一次。识别出的文字填进了输入框，「整理」随之可点，截图是 `<build-root>/1.8.0-queue/shots-round3/import-ocr-light.png`。大部分文字认对了（如“今日计划”“11月20日星期五”“结转示例:移至下周时保留原计划。”“整理1.6.0发布说明”），也有错认：“归纳”认成“归納”，“写下一件要做的事”漏了“要”，状态栏和图标认出几处杂字。本该同时读出的 `MojiQA` 日志，因为脚本里 `logcat -s MojiQA:*` 没加引号被 zsh 当成通配符，没读出来，结果以截图为准。
 
 这次只证明在本机能把截图转成文字；整理这一步用的仍是示例供应商。
 

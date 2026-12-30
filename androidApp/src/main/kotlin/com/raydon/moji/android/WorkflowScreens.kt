@@ -311,7 +311,7 @@ private fun WorkflowInfoSection(text: String) {
 }
 
 @Composable
-private fun PlanBatchDialog(ids: Set<String>, viewModel: MojiViewModel, onDismiss: () -> Unit) {
+internal fun PlanBatchDialog(ids: Set<String>, viewModel: MojiViewModel, onDismiss: () -> Unit) {
     var action by remember { mutableStateOf("date") }
     var day by remember { mutableStateOf(LocalDate.now()) }
     var category by remember { mutableStateOf("study") }
@@ -382,7 +382,9 @@ fun MemoConversionDialog(memo: MemoItem, viewModel: MojiViewModel, onDismiss: ()
     WorkflowDialog("备忘转计划", onDismiss, leading = "", onSave = onDismiss) {
         // A prefilled row is written as a draft: its undo bar shows on this page, above the rows.
         Box(Modifier.fillMaxSize()) {
-        LazyColumn(contentPadding = PaddingValues(top = 34.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        val hasNotice by viewModel.draftNotice.collectAsStateWithLifecycle()
+        val listPaper = rememberPaperBackdrop(hasNotice != null)
+        LazyColumn(Modifier.recordPaper(listPaper), contentPadding = PaddingValues(top = 34.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             item { FormSection {
                 FormDateRow("计划日期", day) { pick(day) }; FormSeparator(); FormChoiceRow("计划类型", category, categoryChoices(viewModel, category)) { category = it }
                 if (showsAI) {
@@ -432,7 +434,7 @@ fun MemoConversionDialog(memo: MemoItem, viewModel: MojiViewModel, onDismiss: ()
             } }
             item { WorkflowInfoSection("保留原备忘，标题和内容带入新计划。同一备忘或清单项不会重复转换；已转换的条目可直接查看计划。") }
         }
-        DraftUndoToast(viewModel, bottomPadding = 18.dp)
+        DraftUndoToast(viewModel, bottomPadding = 18.dp, source = listPaper)
         }
     }
     editing?.let { PlanEditorScreenDialog(it, day, viewModel) { editing = null } }
@@ -480,7 +482,7 @@ private fun ConversionHintSheet(title: String, initialDay: LocalDate, initialCat
 }
 
 @Composable
-fun WorkflowWeekSection(viewModel: MojiViewModel, week: LocalDate) {
+fun WorkflowWeekSection(viewModel: MojiViewModel, week: LocalDate, section: String? = null) {
     val snapshot by viewModel.snapshot.collectAsStateWithLifecycle()
     val key = workflowWeek(week).toString()
     val summary = workflowSummary(snapshot, week)
@@ -497,7 +499,7 @@ fun WorkflowWeekSection(viewModel: MojiViewModel, week: LocalDate) {
     // 下周草稿 is offered once the 周复盘 is saved, for this week and last week only, until × or used (B3).
     val offersNextWeek = AIDrafting.showsNextWeekOffer(reflection, week, LocalDate.now(), showsAI, key in handledWeeks)
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        InkCard {
+        if (section == null || section == "trend") {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text("计划 / 实际", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Row { WorkflowMetric("待完成", "${summary.pending.size} 项", Modifier.weight(1f)); WorkflowMetric("结转待办", "${summary.carryover.size} 项", Modifier.weight(1f)); WorkflowMetric("未记录", "${summary.untrackedCount} 项", Modifier.weight(1f)) }
@@ -516,7 +518,7 @@ fun WorkflowWeekSection(viewModel: MojiViewModel, week: LocalDate) {
                 }
             }
         }
-        InkCard {
+        if (section == null || section == "goals") {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 WorkflowCardHeading("周目标", "设置目标") { editingGoal = null; goalEditor = true }
                 val goals = snapshot.weeklyGoals.filter { it.weekStart == key }
@@ -531,7 +533,7 @@ fun WorkflowWeekSection(viewModel: MojiViewModel, week: LocalDate) {
                 }
             }
         }
-        InkCard {
+        if (section == null || section == "draft") {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 WorkflowCardHeading("周复盘", "编辑") { reflectionEditor = true }
                 Text(reflection?.note?.takeIf { it.isNotEmpty() } ?: "记录这一周做得好的事、遇到的问题。", fontSize = 15.sp, color = iosSecondaryLabel)

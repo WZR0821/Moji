@@ -133,7 +133,7 @@ private fun MemoRow(memo: MemoItem, viewModel: MojiViewModel, onEdit: () -> Unit
                 // iOS HStack(alignment: .firstTextBaseline): the pin's foot and the timestamp sit on the title baseline.
                 val pinLift = with(LocalDensity.current) { 3.dp.roundToPx() }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (memo.isPinned) Box(Modifier.alignBy { it.measuredHeight - pinLift }) { MojiLineIcon(MojiIcon.Pin, 17.dp, mojiVermilion) }
+                    if (memo.isPinned) Box(Modifier.alignBy { it.measuredHeight - pinLift }) { MojiLineIcon(MojiIcon.Pin, 17.dp, MaterialTheme.colorScheme.onSurface) }
                     Text(viewModel.displayMemoTitle(memo), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).alignByBaseline())
                     Text(timestamp, fontSize = 11.sp, color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.82f), modifier = Modifier.alignByBaseline())
                 }
@@ -231,7 +231,6 @@ fun MemoEditorDialog(existing: MemoItem?, viewModel: MojiViewModel, onDismiss: (
                     shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
                     border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.095f))) {
                     Box {
-                    InkAsset("InkHeaderWash", Modifier.padding(start = 15.dp).width(94.dp).height(10.dp).alpha(0.16f))
                     Column {
                         Row(Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                             BasicTextField(title, { title = it }, Modifier.weight(1f), singleLine = true, cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
@@ -293,11 +292,7 @@ fun MemoEditorDialog(existing: MemoItem?, viewModel: MojiViewModel, onDismiss: (
                         // From a checklist the lines come first, then any 原文 after an empty line.
                         if (checklist) { focusedId = null; take(editState().checklistAsText()); return@clickable }
                         else {
-                            entries = content.lines().map { it.trim() }.filter { it.isNotBlank() }.map { line ->
-                                val completedPrefix = listOf("- [x] ", "- [X] ", "☑︎ ", "☑ ", "✓ ", "✔ ").firstOrNull { line.startsWith(it) }
-                                val prefix = completedPrefix ?: listOf("- [ ] ", "☐ ", "○ ", "• ").firstOrNull { line.startsWith(it) }
-                                MemoChecklistItem(UUID.randomUUID().toString(), (prefix?.let { line.removePrefix(it) } ?: line).trim(), completedPrefix != null)
-                            }.ifEmpty { listOf(MemoChecklistItem(UUID.randomUUID().toString())) }
+                            entries = content.lines().mapNotNull(com.raydon.moji.android.ai.MemoTextRules::parsedChecklistItem).ifEmpty { listOf(MemoChecklistItem(UUID.randomUUID().toString())) }
                             content = ""; requestedId = entries.first().id
                         }
                         checklist = !checklist
@@ -376,14 +371,14 @@ private fun MemoChecklistRow(item: MemoChecklistItem, labelInk: Color, requestFo
     LaunchedEffect(item.text) { if (value.composition == null && value.text != item.text) value = TextFieldValue(item.text, TextRange(item.text.length)) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         Box(Modifier.size(44.dp).combinedClickable(onClick = { onChecked(!item.isCompleted) }, onLongClick = { menu = true }), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(20.dp).background(if (item.isCompleted) mojiVermilion else androidx.compose.ui.graphics.Color.Transparent, CircleShape).border(if (item.isCompleted) 0.dp else 1.4.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(20.dp).background(if (item.isCompleted) MaterialTheme.colorScheme.onSurface else androidx.compose.ui.graphics.Color.Transparent, CircleShape).border(if (item.isCompleted) 0.dp else 1.4.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f), CircleShape), contentAlignment = Alignment.Center) {
                 if (item.isCompleted) { val cut = MaterialTheme.colorScheme.background; androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {
                     val u = size.width / 20f
                     val check = androidx.compose.ui.graphics.Path().apply { moveTo(5.8f*u, 10.3f*u); lineTo(8.7f*u, 13.2f*u); lineTo(14.3f*u, 7.2f*u) }
                     drawPath(check, cut, style = androidx.compose.ui.graphics.drawscope.Stroke(2f*u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
                 } }
             }
-            DropdownMenu(menu, { menu = false }) { DropdownMenuItem({ Text("删除项目", color = mojiVermilion) }, { menu = false; onDelete() }) }
+            DropdownMenu(menu, { menu = false }) { DropdownMenuItem({ Text("删除项目", color = MaterialTheme.colorScheme.error) }, { menu = false; onDelete() }) }
         }
         BasicTextField(value, { next ->
             value = next

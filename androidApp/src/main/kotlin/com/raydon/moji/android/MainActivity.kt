@@ -14,35 +14,64 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.SideEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.raydon.moji.ui.MojiTheme
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MojiViewModel by viewModels()
+    private var attached = false
+
+    private fun afterStartup(block: () -> Unit) {
+        lifecycleScope.launch {
+            (application as MojiApplication).awaitStartup()
+            block()
+        }
+    }
 
     private val exportBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri ?: return@registerForActivityResult
-        viewModel.exportBackup(uri)
+        afterStartup { viewModel.exportBackup(uri) }
     }
     private val importBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let(viewModel::prepareRestore)
+        if (uri != null) afterStartup { viewModel.prepareRestore(uri) }
     }
     private val backupFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        uri?.let(viewModel::setBackupTree)
+        if (uri != null) afterStartup { viewModel.setBackupTree(uri) }
     }
     private val restoreFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        uri?.let(viewModel::prepareRestoreFolder)
+        if (uri != null) afterStartup { viewModel.prepareRestoreFolder(uri) }
     }
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
-        viewModel.message.value = if (grants.values.any { it }) "权限已更新" else "未授予权限，本地功能仍可使用"
+        afterStartup { viewModel.message.value = if (grants.values.any { it }) "权限已更新" else "未授予权限，本地功能仍可使用" }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        handleNavigationIntent(intent)
-        if (BuildConfig.DEBUG) com.raydon.moji.android.ai.AIQAFixture.activate(
+        lifecycleScope.launch {
+            (application as MojiApplication).awaitStartup()
+            if (BuildConfig.DEBUG) configureFixture()
+            // onNewIntent may have replaced the launch intent while suspended.
+            handleNavigationIntent(intent)
+            attached = true
+            showMoji()
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) foreground()
+        }
+    }
+
+    private suspend fun configureFixture() {
+        if (!com.raydon.moji.android.BuildConfig.DEBUG) return
+        com.raydon.moji.android.ai.AIQAFixture.activate(
             intent.getStringExtra("moji_qa_ai"), intent.getStringExtra("moji_qa_ai_delay")?.toDoubleOrNull(), intent.getStringExtra("moji_qa_ai_page"),
             intent.getStringExtra("moji_qa_route"))
-        if (BuildConfig.DEBUG) clearShareInboxForQa(intent.getStringExtra("moji_qa_route"))
+        val route = intent.getStringExtra("moji_qa_route")
+        if (!route.isNullOrBlank()) withContext(Dispatchers.IO) { clearShareInboxForQa(route) }
+    }
+
+    private fun showMoji() {
         if (BuildConfig.DEBUG && intent.getBooleanExtra("moji_qa_seed", false)) viewModel.seedVisualQa(intent.getStringExtra("moji_qa_route").orEmpty())
         // Debug builds open on 计划; the today, today-todo, today-finished, today-typed and today-running
         // routes open on 今天 (iOS MOJI_QA_TAB=today, MOJI_QA_TODAY=todo|finished|typed|running), with or without seeding.
@@ -67,8 +96,10 @@ class MainActivity : ComponentActivity() {
                 val darkSurface = 0xFF11100E.toInt()
                 enableEdgeToEdge(
                     statusBarStyle = if (dark) SystemBarStyle.dark(darkSurface) else SystemBarStyle.light(lightSurface, lightSurface),
-                    navigationBarStyle = if (dark) SystemBarStyle.dark(darkSurface) else SystemBarStyle.light(lightSurface, lightSurface),
+                    navigationBarStyle = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                        else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, darkSurface),
                 )
+                if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
             }
             MojiTheme(dark) {
                 // iOS draws body text in the system label colour (pure black / white);
@@ -98,16 +129,24 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleNavigationIntent(intent)
+        if (attached) handleNavigationIntent(intent)
     }
 
     override fun onStart() {
         super.onStart()
+        if (attached) foreground()
+    }
+
+    private fun foreground() {
+        viewModel.resumeMemoDeletions()
         weeklyLetterCheck()
     }
 
     override fun onStop() {
-        weeklyLetterCheck()
+        if (attached) {
+            viewModel.flushMemoEdits()
+            weeklyLetterCheck()
+        }
         super.onStop()
     }
 
@@ -127,6 +166,7 @@ class MainActivity : ComponentActivity() {
      * ones starts with it empty (the fixture's scratch folder and files/share_inbox).
      */
     private fun clearShareInboxForQa(route: String?) {
+        if (!com.raydon.moji.android.BuildConfig.DEBUG) return
         if (route.isNullOrBlank() || route == "ai-share" || route == "ai-share-off") return
         com.raydon.moji.android.ai.ShareInbox.of(this).clear()
         com.raydon.moji.android.ai.ShareInbox(java.io.File(filesDir, com.raydon.moji.android.ai.ShareInbox.folderName)).clear()
@@ -134,15 +174,38 @@ class MainActivity : ComponentActivity() {
 
     private fun handleNavigationIntent(intent: android.content.Intent) {
         when (intent.data?.host) {
-            "pomodoro" -> viewModel.openFocus()
-            "plans" -> viewModel.openPlans()
+            "pomodoro", "focus" -> viewModel.openFocus()
+            "plan" -> intent.data?.getQueryParameter("id")?.let(viewModel::openPlanEditor) ?: viewModel.openPlans()
+            "memos", "notes","memo" -> {
+                val id=intent.data?.getQueryParameter("id")
+                if(id==null) viewModel.openMemos() else {
+                    viewModel.openToday();viewModel.writeTarget.value=WriteTarget("memo",id)
+                }
+            }
+            "countdowns", "days" -> {
+                val id = intent.data?.getQueryParameter("id")
+                viewModel.requestedPlan.value=null
+                viewModel.requestedEvent.value = id
+                viewModel.requestedDay.value = null
+                viewModel.openMoments()
+            }
+            "plans","checklist" -> viewModel.openPlans()
             "today" -> viewModel.openToday()
             // 说一句添加: the quick-settings tile, the launcher shortcut and the link itself.
             "say" -> viewModel.startSaying()
             // 分享: ShareReceiverActivity has put something into the inbox.
             "share" -> viewModel.checkShareInbox()
             // The 本周来信 notification.
-            "review" -> viewModel.openReview()
+            "review", "records", "profile" -> {
+                val week=intent.data?.getQueryParameter("week")
+                val id=intent.data?.getQueryParameter("id")
+                val date=runCatching { java.time.LocalDate.parse(week) }.getOrNull()
+                viewModel.reviewWeek.value=date!=null
+                viewModel.reviewTarget.value=date ?: viewModel.snapshot.value.records.find{it.id==id}?.let{
+                    java.time.Instant.parse(it.startDate).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                }
+                viewModel.openReview()
+            }
         }
     }
 }

@@ -47,6 +47,7 @@ struct CountdownEditorView: View {
     @State private var calendarSyncEnabled: Bool
     @State private var calendarEventIdentifier: String?
     @State private var isSaving = false
+    @State private var confirmRemoval = false
     @State private var calendarError: String?
     @State private var visualQAAdvanced = false
     @State private var initialEditState: [String]?
@@ -56,6 +57,7 @@ struct CountdownEditorView: View {
         store: PlanStore,
         event: CountdownEvent? = nil,
         context: CountdownEditorContext = .countdown,
+        initialDate: Date? = nil,
         onCreated: ((CountdownEvent) -> Void)? = nil
     ) {
         self.store = store
@@ -64,7 +66,7 @@ struct CountdownEditorView: View {
         self.onCreated = onCreated
 
         _title = State(initialValue: event?.title ?? "")
-        _targetDate = State(initialValue: event?.targetDate ?? context.defaultDate)
+        _targetDate = State(initialValue: event?.targetDate ?? initialDate ?? context.defaultDate)
         _repeatRule = State(initialValue: event?.effectiveRepeatRule ?? .never)
         _includesToday = State(initialValue: event?.countsToday ?? false)
         _isPinned = State(initialValue: event?.isPinned ?? false)
@@ -129,6 +131,16 @@ struct CountdownEditorView: View {
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
+                        }
+                    }
+                    if let event {
+                        Section {
+                            Button("删除这个日子",role:.destructive) { confirmRemoval = true }
+                                .disabled(isSaving)
+                                .confirmationDialog("删除这个日子？",isPresented:$confirmRemoval,titleVisibility:.visible) {
+                                    Button("删除",role:.destructive) { store.deleteCountdown(id:event.id); dismiss() }
+                                    Button("取消",role:.cancel) {}
+                                }
                         }
                     }
                 }

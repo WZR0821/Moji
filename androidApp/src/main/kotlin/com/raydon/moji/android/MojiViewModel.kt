@@ -5,6 +5,8 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.raydon.moji.android.ai.split
+import com.raydon.moji.android.data.CountUpSession
+import com.raydon.moji.android.data.PlanAgenda
 import com.raydon.moji.android.data.PomodoroState
 import com.raydon.moji.android.platform.AlarmScheduler
 import com.raydon.moji.android.platform.AndroidCalendarIntegration
@@ -36,6 +38,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -49,16 +52,19 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
     val message = MutableStateFlow<String?>(null)
     val appearanceMode = MutableStateFlow(app.settings.appearance)
     val settingsRevision = app.settings.revision
-    /**
-     * Tabs by number: 0 计划, 1 备忘, 2 时刻, 3 回顾, 4 今天 (shown first in the bar). The app
-     * opens on 今天; debug builds keep opening on 计划, so every older screenshot route still
-     * lands where it was written for (a `today…` QA route asks for 今天), as iOS MOJI_QA_TAB does.
-     */
-    val selectedTab = MutableStateFlow(if (BuildConfig.DEBUG) 0 else 4)
+    // The legacy plan and memo routes (0/1) are children of Write (4).
+    val selectedTab = MutableStateFlow(4)
+    internal val requestedDay = MutableStateFlow<LocalDate?>(null)
+    internal val requestedEvent = MutableStateFlow<String?>(null)
+    internal val requestedPlan = MutableStateFlow<String?>(null)
     val showFocus = MutableStateFlow(false)
     val workflowUndo = MutableStateFlow<PlanWorkflowUndo?>(null)
     private var finishingPomodoro = false
     private var startingPomodoro = false
+    private val currentCountUp = MutableStateFlow(app.settings.readCountUp())
+    internal val countUp: StateFlow<CountUpSession?> = currentCountUp
+    private var changingCountUp = false
+    private val countUpBusy get() = changingCountUp || countUp.value != null
     private val pendingSaveIDs = mutableSetOf<String>()
     val backupBusy = MutableStateFlow(false)
     val backupNotice = MutableStateFlow<String?>(null)
@@ -69,18 +75,101 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
         message.value = "操作未完成：${error.message ?: "请稍后重试"}"
     }
 
-    fun openFocus() { showFocus.value = true; selectedTab.value = 2 }
-    fun openPlans() { selectedTab.value = 0 }
+    internal val writeTarget = MutableStateFlow<WriteTarget?>(null)
+    /** Inline text commits must survive closing the row while an unrelated time or date edit is in flight. */
+    internal fun saveWritingText(id: String, title: String, note: String) = launchMutation {
+        if (title.isBlank()) return@launchMutation
+        app.repository.mutate { state ->
+            state.copy(checkInItems=state.checkInItems.map { p ->
+                if (p.id != id) p else p.copy(title=title.trim(),note=note.trim())
+            })
+        }
+    }
+
+    internal fun stopLegacySession() = launchMutation {
+        app.repository.beginPomodoroFocus(null)
+    }
+    internal val landing = MutableStateFlow(false)
+    internal val reviewWeek = MutableStateFlow(false)
+    internal val reviewTarget = MutableStateFlow<LocalDate?>(null)
+    internal val writing = MutableStateFlow(false)
+    internal val receipt = MutableStateFlow<WriteBatch?>(null)
+    internal val memoFailure = app.memoEditing.writeError
+
+    /** Room must return successfully before a receipt can clear or animate the input. */
+    internal fun writeBatch(batch: WriteBatch) {
+        if (batch.ids.isEmpty() || !writing.compareAndSet(false,true)) return
+        viewModelScope.launch(mutationErrors) {
+            try {
+                app.repository.mutate { s ->
+                    val existing = (s.memos.map { it.id } + s.checkInItems.map { it.id }).toSet()
+                    s.copy(checkInItems = s.checkInItems + batch.plans.filterNot { it.id in existing },
+                        memos = batch.notes.filterNot { it.id in existing } + s.memos)
+                }
+                check(batch.exists(app.repository.freshSnapshot())) { "未能保存，请保留输入内容" }
+                receipt.value = batch
+            } finally { writing.value = false }
+            afterMutation()
+        }
+    }
+
+    internal fun removeForWriting(id: String, onSaved: (RemovedPlan) -> Unit) = launchMutation {
+        check(!isBeingFocused(id)) { "请先结束计时" }
+        var deleted: RemovedPlan? = null
+        app.repository.mutate { s ->
+            val item = s.checkInItems.firstOrNull { it.id == id && s.activeSession?.checkInItemID != id } ?: return@mutate s
+            deleted = RemovedPlan(item,s.records.filter { it.checkInItemID == id })
+            s.copy(checkInItems = s.checkInItems.filterNot { it.id == id }, records = s.records.filterNot { it.checkInItemID == id })
+        }
+        if (pomodoro.value.linkedPlanId == id) linkPomodoro(null)
+        deleted?.let(onSaved)
+    }
+
+    internal fun restoreForWriting(deleted: RemovedPlan) = launchMutation {
+        app.repository.mutate { s ->
+            if (s.checkInItems.any { it.id == deleted.item.id }) return@mutate s
+            val existing = s.records.mapTo(hashSetOf()) { it.id }
+            s.copy(checkInItems = s.checkInItems + deleted.item,records = s.records + deleted.records.filterNot { it.id in existing })
+        }
+    }
+
+
+    fun openFocus() { showFocus.value = true; selectedTab.value = 3 }
+    fun openPlans() { openToday() }
     fun openReview() { selectedTab.value = 3 }
     fun openToday() { selectedTab.value = 4 }
-    fun openMemos() { selectedTab.value = 1 }
+    fun openMemos() { openToday();writeTarget.value=WriteTarget("memos") }
     fun openMoments() { selectedTab.value = 2 }
 
     // MARK: - 今天
 
+    internal fun agenda(now: Instant = Instant.now()): PlanAgenda {
+        val state = snapshot.value
+        return PlanAgenda(state.checkInItems, now, carriesOver,
+            focusedId = focusBlockedPlanId ?: state.activeSession?.checkInItemID)
+    }
+
+    internal fun resolveHeldPlan(id: String, decision: PlanAgenda.Decision, now: Instant = Instant.now()) = launchMutation {
+        app.repository.mutate { state ->
+            PlanAgenda.resolve(state, id, decision, now, carriesOver, focusBlockedPlanId)
+        }
+    }
+
     /** A plan tapped on 今天 opens in 计划's own editor: 计划 takes the id once it is on screen. */
     val planEditorRequest = MutableStateFlow<String?>(null)
-    fun openPlanEditor(id: String) { selectedTab.value = 0; planEditorRequest.value = id }
+    fun openPlanEditor(id: String) {
+        val item = snapshot.value.checkInItems.firstOrNull { it.id == id }
+        val date = item?.let { Instant.parse(it.scheduledStart).atZone(ZoneId.systemDefault()).toLocalDate() }
+        if (item != null && date != null && date > LocalDate.now() && item.status == "planned" && item.isArchived != true) {
+            requestedEvent.value = null
+            requestedDay.value = date
+            requestedPlan.value = id
+            openMoments()
+        } else {
+            openToday()
+            writeTarget.value = WriteTarget("plan",id)
+        }
+    }
 
     /** What is being written in 今天's field; it outlives a tab switch, as on iOS. */
     var todayDraft: String = ""
@@ -113,6 +202,7 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
      * iOS applyDuration does) or at the current length, after selecting the focus phase if needed.
      */
     fun startTodayFocus(minutes: Int?) {
+        if (countUpBusy) return
         val current = pomodoro.value
         if (current.running || current.pendingNextPhase != null || finishingPomodoro || startingPomodoro) return
         if (current.phase != "focus") selectPomodoroPhase("focus")
@@ -132,8 +222,8 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
     /** 分享 (`moji://share`): bumped so the plan page looks into the inbox even if it stayed on screen. */
     val shareRequests = MutableStateFlow(0)
 
-    fun startSaying() { selectedTab.value = 0; sayRequested.value = true }
-    fun checkShareInbox() { selectedTab.value = 0; shareRequests.value += 1 }
+    fun startSaying() { openToday(); sayRequested.value = true }
+    fun checkShareInbox() { openToday(); shareRequests.value += 1 }
     val customCategories: List<String> get() = app.settings.customCategories
     fun addCategory(name: String) {
         val normalized = name.trim().take(24)
@@ -147,6 +237,16 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     init {
+        viewModelScope.launch(mutationErrors) {
+            app.memoEditing.onCommit.collect { afterMutation() }
+        }
+        currentCountUp.value?.let { saved ->
+            viewModelScope.launch(mutationErrors) {
+                // Process death between the Room commit and clearing the local timer.
+                val banked = app.repository.freshSnapshot().records.any { it.id == saved.id }
+                if (banked && currentCountUp.value?.id == saved.id) updateCountUp(null)
+            }
+        }
         viewModelScope.launch(mutationErrors) {
             while (true) {
                 tickMillis.value = System.currentTimeMillis()
@@ -343,7 +443,7 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
             val result = PlanWorkflow.batch(state, ids, ZoneId.systemDefault().id,
                 day?.let { kotlinx.datetime.LocalDate.parse(it.toString()) }, category, archived,
                 nextWeekOf?.let { kotlinx.datetime.LocalDate.parse(it.toString()) },
-                pomodoro.value.linkedPlanId.takeIf { pomodoro.value.phase == "focus" && (pomodoro.value.running || pomodoro.value.accumulatedSeconds > 0) })
+                focusBlockedPlanId)
             undo = result.second; result.first
         }
         workflowUndo.value = undo?.takeIf { it.before.isNotEmpty() }
@@ -351,14 +451,16 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun undoWorkflow() = launchMutation {
-        workflowUndo.value?.let { undo -> app.repository.mutate { undo.apply(it, pomodoro.value.linkedPlanId.takeIf { pomodoro.value.phase == "focus" && (pomodoro.value.running || pomodoro.value.accumulatedSeconds > 0) }) } }
+        workflowUndo.value?.let { undo -> app.repository.mutate { undo.apply(it, focusBlockedPlanId) } }
         workflowUndo.value = null
         message.value = "已撤销整理；后续已修改的计划保持不变"
     }
 
     /** The plan a running focus session holds; drafts never move or remove it. */
     private val focusBlockedPlanId: String?
-        get() = pomodoro.value.linkedPlanId.takeIf { it.isNotBlank() && pomodoro.value.phase == "focus" && (pomodoro.value.running || pomodoro.value.accumulatedSeconds > 0) }
+        get() = countUp.value?.planId ?: pomodoro.value.linkedPlanId.takeIf {
+            it.isNotBlank() && pomodoro.value.phase == "focus" && (pomodoro.value.running || pomodoro.value.accumulatedSeconds > 0)
+        }
 
     val draftUndo = MutableStateFlow<com.raydon.moji.android.ai.PlanDraftUndo?>(null)
     val draftNotice = MutableStateFlow<String?>(null)
@@ -650,6 +752,17 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
         afterMutation(); onSaved?.invoke()
     }
 
+    // The inline editor opts in. The old save/discard editor remains explicit.
+    internal val pendingMemoDeletions = app.memoEditing.hiddenIds
+    internal val memoWriteError = app.memoEditing.writeError
+    internal fun visibleMemos(): List<MemoItem> = snapshot.value.memos.filterNot { it.id in pendingMemoDeletions.value }
+    internal fun editMemo(memo: MemoItem) = app.memoEditing.edit(memo)
+    internal fun flushMemoEdits() = app.memoEditing.flush()
+    internal fun finishMemoEditing(id: String) = app.memoEditing.finishEditing(id)
+    internal fun resumeMemoDeletions() = app.memoEditing.onForeground()
+    internal fun requestMemoDeletion(id: String) = app.memoEditing.requestDelete(id)
+    internal fun undoMemoDeletion(id: String) = app.memoEditing.undo(id)
+
     fun saveMemo(
         existingId: String?,
         title: String,
@@ -660,7 +773,8 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
         isPinned: Boolean? = null,
         onSaved: (() -> Unit)? = null,
     ) {
-        saveOperation(existingId ?: UUID.randomUUID().toString()) {
+        val memoId = existingId ?: UUID.randomUUID().toString()
+        saveOperation(memoId) {
             val now = Instant.now().toString()
             val old = existingId?.let { id -> snapshot.value.memos.firstOrNull { it.id == id } }
             val items = if (checklist && checklistItems != null) checklistItems.filter { it.text.isNotBlank() } else if (checklist) {
@@ -668,9 +782,9 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
                     oldItems.getOrNull(index)?.copy(text = line) ?: MemoChecklistItem(UUID.randomUUID().toString(), line)
                 }.ifEmpty { listOf(MemoChecklistItem(UUID.randomUUID().toString())) }
             } else emptyList()
-            app.repository.saveMemo(
-                MemoItem(
-                    id = existingId ?: UUID.randomUUID().toString(),
+            app.memoEditing.explicitChange(memoId) {
+                app.repository.saveMemo(MemoItem(
+                    id = memoId,
                     title = title,
                     // A checklist drafted from the text keeps that text as 原文 (1.10.0); one built from lines here has none.
                     content = if (!checklist) content else if (checklistItems == null) "" else com.raydon.moji.android.ai.MemoTextRules.checklistContent(content),
@@ -679,19 +793,25 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
                     isPinned = isPinned ?: old?.isPinned ?: false,
                     createdAt = old?.createdAt ?: now,
                     updatedAt = now,
-                )
-            )
+                ))
+            }
             afterMutation()
             onSaved?.invoke()
         }
     }
 
     fun toggleChecklistItem(memoId: String, itemId: String) = launchMutation {
+        app.memoEditing.flushBeforeRead()
         app.repository.toggleChecklistItem(memoId, itemId)
     }
 
-    fun toggleMemoPin(id: String) = launchMutation { app.repository.toggleMemoPin(id) }
-    fun deleteMemo(id: String) = launchMutation { app.repository.deleteMemo(id) }
+    fun toggleMemoPin(id: String) = launchMutation {
+        app.memoEditing.flushBeforeRead()
+        app.repository.toggleMemoPin(id)
+    }
+    fun deleteMemo(id: String) = launchMutation {
+        app.memoEditing.explicitChange(id) { app.repository.deleteMemo(id) }
+    }
     fun countdownSort(scope: String): String = app.settings.countdownSort(scope)
     fun setCountdownSort(scope: String, value: String) = app.settings.setCountdownSort(scope, value)
     fun reorderCountdowns(ids: List<String>) = launchMutation {
@@ -773,6 +893,73 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun updateCountUp(value: CountUpSession?) {
+        app.settings.writeCountUp(value)
+        currentCountUp.value = value
+    }
+
+    internal fun startCountUp(planId: String? = null, now: Instant = Instant.now()) {
+        if (backupBusy.value) {
+            message.value = "正在处理备份，请稍后再开始计时"
+            return
+        }
+        val timer = pomodoro.value
+        if (countUpBusy || startingPomodoro || finishingPomodoro || timer.running ||
+            timer.accumulatedSeconds > 0 || timer.pendingNextPhase != null) {
+            message.value = "已有计时，请先结束这次计时"
+            return
+        }
+        changingCountUp = true
+        viewModelScope.launch(mutationErrors) {
+            try {
+                val state = app.repository.freshSnapshot()
+                if (state.activeSession != null) {
+                    message.value = "已有计时，请到「写」结束之前的计时"
+                    return@launch
+                }
+                val plan = if (planId == null) null else {
+                    val day = PlanAgenda(state.checkInItems, now, carriesOver).today
+                    (day.daytime + day.evening).firstOrNull { it.id == planId && it.status == "planned" }
+                        ?: run {
+                            message.value = "这件事已不在今天，请重新选择"
+                            return@launch
+                        }
+                }
+                updateCountUp(CountUpSession.start(now, plan))
+            } finally { changingCountUp = false }
+        }
+    }
+
+    internal fun pauseCountUp(now: Instant = Instant.now()) {
+        if (!changingCountUp) countUp.value?.takeIf { it.running }?.let { updateCountUp(it.pause(now)) }
+    }
+
+    internal fun resumeCountUp(now: Instant = Instant.now()) {
+        if (!changingCountUp) countUp.value?.takeIf { !it.running }?.let { updateCountUp(it.resume(now)) }
+    }
+
+    internal fun finishCountUp(now: Instant = Instant.now()) {
+        val timer = countUp.value ?: return
+        if (changingCountUp) return
+        changingCountUp = true
+        viewModelScope.launch(mutationErrors) {
+            try {
+                val save = timer.seconds(now) > 0
+                if (save) {
+                    var applied = false
+                    app.repository.mutate { state ->
+                        applied = true
+                        timer.finish(state, now)
+                    }
+                    // A skipped or failed write must leave the local session recoverable.
+                    check(applied) { "不支持此数据版本，请更新 App" }
+                }
+                updateCountUp(null)
+                if (save) afterMutation()
+            } finally { changingCountUp = false }
+        }
+    }
+
     fun linkPomodoro(plan: CheckInItem?) {
         val current = pomodoro.value
         if (current.running || current.accumulatedSeconds > 0 || current.pendingNextPhase != null || finishingPomodoro || startingPomodoro) {
@@ -792,7 +979,7 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startPomodoro() {
-        if (finishingPomodoro || startingPomodoro) return
+        if (finishingPomodoro || startingPomodoro || countUpBusy) return
         pomodoro.value.pendingNextPhase?.let { selectPomodoroPhase(it) }
         val current = settled(pomodoro.value)
         if (current.running || current.remainingSeconds <= 0) return
@@ -867,7 +1054,7 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    fun setPhaseMinutes(phase: String, value: Int, defaultsOnly: Boolean = false) {
+    fun setPhaseMinutes(phase: String, value: Int, defaultsOnly: Boolean = false, announce: Boolean = true) {
         if (!defaultsOnly && (finishingPomodoro || startingPomodoro || pomodoro.value.running)) {
             message.value = "请先结束当前计时，再修改时长"; return
         }
@@ -880,7 +1067,7 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
         if (pomodoro.value.phase == phase && !pomodoro.value.running && pomodoro.value.pendingNextPhase == null && (!defaultsOnly || !pomodoro.value.durationIsPlanOwned)) {
             app.settings.updatePomodoro(pomodoro.value.copy(remainingSeconds = (minutes * 60 - pomodoro.value.accumulatedSeconds).coerceAtLeast(1), phaseDurationSeconds = minutes * 60, durationIsPlanOwned = false))
         }
-        message.value = "时长已保存"
+        if (announce) message.value = "时长已保存"
     }
 
     fun switchPomodoroPhase(phase: String, keepRecord: Boolean) = viewModelScope.launch(mutationErrors) {
@@ -941,6 +1128,7 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun exportBackup(uri: Uri) = backupOperation {
+        app.memoEditing.flushBeforeRead()
         withContext(Dispatchers.IO) {
             // Obtain data first; never truncate the destination before export succeeds.
             val json = BackupService.exportJson(app)
@@ -987,10 +1175,10 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
 
     fun confirmRestore() = backupOperation {
         val preview = pendingBackup.value ?: return@backupOperation
-        check(!finishingPomodoro && !pomodoro.value.running && pomodoro.value.accumulatedSeconds == 0) {
+        check(!countUpBusy && !finishingPomodoro && !pomodoro.value.running && pomodoro.value.accumulatedSeconds == 0) {
             "请先结束当前计时，再恢复备份"
         }
-        BackupService.importJson(app, preview.json)
+        app.memoEditing.restoreBackup { BackupService.importJson(app, preview.json) }
         appearanceMode.value = app.settings.appearance
         pendingBackup.value = null
         AlarmScheduler.cancelPomodoro(app)
@@ -1044,8 +1232,10 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
     fun seedVisualQa(route: String = "") {
         if (!BuildConfig.DEBUG) return
         viewModelScope.launch(mutationErrors) {
-            val json = app.assets.open("workflow-1.6.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
-            var seeded = MojiJson.decodeBackupOrSnapshot(json).first
+            val json = withContext(Dispatchers.IO) {
+                app.assets.open("workflow-1.6.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+            }
+            var seeded = withContext(Dispatchers.Default) { MojiJson.decodeBackupOrSnapshot(json).first }
             val zone = ZoneId.systemDefault()
             if (route in listOf("ai-brief", "ai-brief-off", "ai-carry-note", "ai-wrap", "ai-wrap-edit", "ai-wrap-off", "ai-writes", "ai-review-next-carry")) {
                 // 今日提要, 顺延旁批 and 晚间收尾 need a plan carried over for three days.
@@ -1106,7 +1296,8 @@ class MojiViewModel(application: Application) : AndroidViewModel(application) {
             // 本周来信: the sample week moved so it ends on this week's Sunday, where the clock stands.
             if (route.startsWith("ai-letter")) seeded = com.raydon.moji.android.ai.AIQAFixture.shifted(seeded, com.raydon.moji.android.ai.AIQAFixture.letterShiftDays, zone)
             // 分享: one shared sentence waiting in the inbox (a scratch folder while the fixture is on).
-            if (route == "ai-share" || route == "ai-share-off") com.raydon.moji.android.ai.ShareInbox.of(app).let { inbox ->
+            if (route == "ai-share" || route == "ai-share-off") withContext(Dispatchers.IO) {
+                val inbox = com.raydon.moji.android.ai.ShareInbox.of(app)
                 inbox.clear()
                 inbox.add("周五前交季度报告，周三下午和小王对一下数据，明天上午订会议室", null)
             }

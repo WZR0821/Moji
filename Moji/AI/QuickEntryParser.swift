@@ -51,9 +51,18 @@ enum QuickEntryParser {
     static func title(from text: String, tokens: [QuickEntryToken], adopted: Set<String>) -> String {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let ns = text as NSString
+        // 今天 is implicit and has no chip. Only strip it together with an
+        // adjacent adopted time, preserving an ordinary sentence like 今天天气好.
+        let todayPrefix: NSRange? = tokens.first { $0.kind == .time && adopted.contains($0.id) }?.range.flatMap { clock in
+            guard clock.location >= 0, clock.location <= ns.length else { return nil }
+            let prefix = ns.substring(to: clock.location) as NSString
+            let range = prefix.range(of: #"(?:今天|今日)\s*$"#, options: .regularExpression)
+            return range.location == NSNotFound ? nil : range
+        }
         var kept: [unichar] = []
         var removed = false
         for index in 0..<ns.length {
+            if let todayPrefix, NSLocationInRange(index, todayPrefix) { continue }
             let covering = tokens.filter { token in
                 guard let range = token.range else { return false }
                 return NSLocationInRange(index, range)

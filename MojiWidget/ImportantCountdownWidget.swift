@@ -329,7 +329,7 @@ struct CountdownBoardWidget: Widget {
                 .containerBackground(for: .widget) {
                     WidgetInkBackground()
                 }
-                .widgetURL(MojiDeepLink.countdowns)
+                .widgetURL(MojiDeepLink.countdown(entry.events.first?.id))
         }
         .configurationDisplayName("Moji · 倒数日")
         .description("显示最多三个还没到的日子，锁定屏幕上也能看。")
@@ -355,7 +355,7 @@ struct AnniversaryBoardWidget: Widget {
                 .containerBackground(for: .widget) {
                     WidgetInkBackground()
                 }
-                .widgetURL(MojiDeepLink.countdowns)
+                .widgetURL(MojiDeepLink.countdown(entry.events.first?.id))
         }
         .configurationDisplayName("Moji · 纪念日")
         .description("显示最多三个已经过去的日子，看它们走了多远。")
@@ -421,7 +421,9 @@ private struct CountdownBoardView: View {
             } else {
                 VStack(spacing: 5) {
                     ForEach(entry.events) { event in
-                        mediumRow(event)
+                        if let url=MojiDeepLink.countdown(event.id) {
+                            Link(destination:url){mediumRow(event)}
+                        } else {mediumRow(event)}
                     }
                 }
                 Spacer(minLength: 0)

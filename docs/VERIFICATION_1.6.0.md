@@ -15,9 +15,9 @@
 | 检查 | 实际结果 | 证据 |
 | --- | --- | --- |
 | iOS 单元测试 | 134 项通过，0 失败 | `build/1.6.0-qa/ios-tests-final.log` |
-| Android 单元测试 | LocalInteraction 26 项、PlanQuickChange 8 项通过 | `/Users/Shared/MojiBuilds/1.6.0/androidApp/test-results/testDebugUnitTest/` |
-| core 单元测试 | BackupContract 13 项、MojiPolicies 6 项、PlanWorkflow 19 项通过 | `/Users/Shared/MojiBuilds/1.6.0/core/test-results/testAndroidHostTest/` |
-| Android Lint | 0 errors、43 warnings、3 hints；不是零告警 | `/Users/Shared/MojiBuilds/1.6.0/androidApp/reports/lint-results-debug.txt` |
+| Android 单元测试 | LocalInteraction 26 项、PlanQuickChange 8 项通过 | `<build-root>/1.6.0/androidApp/test-results/testDebugUnitTest/` |
+| core 单元测试 | BackupContract 13 项、MojiPolicies 6 项、PlanWorkflow 19 项通过 | `<build-root>/1.6.0/core/test-results/testAndroidHostTest/` |
+| Android Lint | 0 errors、43 warnings、3 hints；不是零告警 | `<build-root>/1.6.0/androidApp/reports/lint-results-debug.txt` |
 | Android Debug／Release | 构建成功 | `build/1.6.0-qa/android-validation-final.log` |
 | iOS Simulator Debug／设备 Release | 构建成功 | `build/1.6.0-qa/ios-visual-build-final.log`、`ios-release.log` |
 | 安装包校验 | APK／IPA ZIP CRC 均通过；版本、签名状态与下文一致 | 交付包及 SHA-256 |
@@ -26,7 +26,7 @@ iOS 134 项测试在最终工具栏／视觉微调前执行，后续 Swift UI �
 
 ## 视觉检查
 
-对照环境：iPhone 16／iOS 18.2 Simulator 与 Android API 36 Emulator。双端原图均为 1179 × 2556 像素，对应 393 × 852 逻辑尺寸；使用同一份 `Scripts/fixtures/workflow-1.6.json` 示例数据，检查日期为 2026-10-12。截图是 Debug 检查场景，不能替代 Release 真机行为验证。
+对照环境：iPhone 16 模拟器 与 Android API 36 Emulator。双端原图均为 1179 × 2556 像素，对应 393 × 852 逻辑尺寸；使用同一份 `Scripts/fixtures/workflow-1.6.json` 示例数据，检查日期为 2026-10-12。截图是 Debug 检查场景，不能替代 Release 真机行为验证。
 
 原图在 `build/1.6.0-qa/ios/` 和 `android/`，共 132 张；`comparisons/` 包含 66 张并排图和 17 张汇总图（浅色 13、深色 4），左为 iOS、右为 Android。最后定向重拍后已按完整矩阵重新生成汇总图，未将局部重拍的残缺汇总图交付。
 

@@ -201,11 +201,11 @@ fun PlanImportDialog(viewModel: MojiViewModel, shared: ShareInboxItem? = null, o
                         }
                         if (readingPhoto) InkDraftWaiting("正在认字")
                         Spacer(Modifier.weight(1f))
-                        Text("$count", fontSize = 12.sp, color = if (tooLong) mojiVermilion else MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f))
+                        Text("$count", fontSize = 12.sp, color = if (tooLong) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f))
                     }
                     when {
-                        failure != null -> Text(failure!!, fontSize = 13.sp, color = mojiVermilion)
-                        tooLong -> Text("内容太长了，请缩短到 6,000 字以内。", fontSize = 13.sp, color = mojiVermilion)
+                        failure != null -> Text(failure!!, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                        tooLong -> Text("内容太长了，请缩短到 6,000 字以内。", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
                         else -> Text("截图里的字在本机识别，只把文字发给模型。", fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.8f))
                     }
                 }

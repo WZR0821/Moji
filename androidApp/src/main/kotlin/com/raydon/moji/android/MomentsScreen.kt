@@ -137,7 +137,6 @@ fun MomentsScreen(viewModel: MojiViewModel) {
             if (events.isEmpty()) item {
                 Column(Modifier.fillMaxWidth().padding(top = 92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(92.dp), contentAlignment = Alignment.Center) {
-                        InkAsset("InkFocusBloom", Modifier.fillMaxSize().alpha(0.10f))
                         MojiLineIcon(MojiIcon.Timer, 38.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.52f))
                     }
                     Text(if (scope == "upcoming") "还没有要倒数的日期" else "还没有纪念的日期", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
@@ -257,8 +256,6 @@ private fun CountdownRow(event: CountdownEvent, onEdit: () -> Unit, onPin: () ->
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(if (days == 0) "今天" else if (days < 0) "正数" else "倒数", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = if (urgent) color else iosSecondaryLabel)
                     Box(contentAlignment = Alignment.BottomEnd) {
-                        // SwiftUI .background(alignment: .bottom): the wash takes the number's width, 9pt high, 5pt low.
-                        InkAsset("InkHeaderWash", Modifier.matchParentSize().wrapContentHeight(Alignment.Bottom).height(9.dp).offset(y = 5.dp).alpha(if (urgent) 0.18f else 0.065f), tint = color)
                         if (days == 0) Text("今天", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = color)
                         else Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(kotlin.math.abs(days).toString(), fontSize = 27.sp, fontWeight = FontWeight.SemiBold, color = color)

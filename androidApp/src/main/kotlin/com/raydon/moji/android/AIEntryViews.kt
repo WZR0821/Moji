@@ -98,8 +98,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 // The iOS AIProactiveViews: chips under the quick-entry field, the microphone,
 // 今日提要, 顺延旁批, and the introduction shown in place of any entry point
-// while AI 整理 is not set up. Vermilion and the 「稿」 seal mark what Moji
-// wrote; nothing here writes a plan by itself.
+// while AI 整理 is not set up. Nothing here writes a plan by itself.
 
 /** Moves only when the ink motion setting and the system's animator scale both allow it. */
 @Composable
@@ -221,7 +220,7 @@ fun QuickEntryMic(text: String, listeningForQA: Boolean = false, onText: (String
 @Composable
 fun QuickEntryMicButton(listening: Boolean, onClick: () -> Unit) {
     val moves = aiMotionMoves()
-    val vermilion = mojiVermilion
+    val annotationInk = MaterialTheme.colorScheme.onSurface
     Box(
         Modifier.size(36.dp, 44.dp).clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = if (listening) "正在听，点一下结束" else "说一句话" },
@@ -232,10 +231,10 @@ fun QuickEntryMicButton(listening: Boolean, onClick: () -> Unit) {
             val breath = transition.animateFloat(0f, 1f, infiniteRepeatable(tween(900, easing = EaseInOut), RepeatMode.Reverse), label = "breath")
             Canvas(Modifier.size(30.dp)) {
                 val value = if (moves) breath.value else 0f
-                scale(0.86f + 0.24f * value) { drawCircle(vermilion.copy(alpha = 0.09f + 0.08f * value)) }
+                scale(0.86f + 0.24f * value) { drawCircle(annotationInk.copy(alpha = 0.09f + 0.08f * value)) }
             }
         }
-        MojiLineIcon(MojiIcon.Mic, 22.dp, if (listening) vermilion else MaterialTheme.colorScheme.secondary)
+        MojiLineIcon(MojiIcon.Mic, 22.dp, if (listening) annotationInk else MaterialTheme.colorScheme.secondary)
     }
 }
 
@@ -283,7 +282,7 @@ fun DailyBriefCard(
     ) {
         Row(Modifier.fillMaxWidth().heightIn(min = if (showsClose) 30.dp else 0.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             DraftSeal(18)
-            Text("今日提要", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = mojiVermilion)
+            Text("今日提要", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.weight(1f))
             if (showsClose) Box(
                 Modifier.size(32.dp, 30.dp)
@@ -321,7 +320,7 @@ fun CarryOverNoteLine(daysLate: Int, open: (() -> Unit)?, dismiss: (() -> Unit)?
         Box(
             Modifier.heightIn(min = 30.dp).then(if (open != null) Modifier.clickable(role = Role.Button, onClick = open) else Modifier),
             contentAlignment = Alignment.CenterStart,
-        ) { Text(AIDailyBrief.carryNoteText(daysLate), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = mojiVermilion) }
+        ) { Text(AIDailyBrief.carryNoteText(daysLate), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface) }
         Spacer(Modifier.weight(1f))
         Box(
             Modifier.heightIn(min = 30.dp)
@@ -492,7 +491,7 @@ private fun AIIntroSheet() {
                                 contentAlignment = Alignment.Center,
                             ) { Text("不需要？隐藏这些入口", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = primary) }
                             Text("隐藏后界面和原来一样，可在设置的「AI 模型」里重新打开。", fontSize = 11.sp, lineHeight = 15.sp, color = secondary, textAlign = TextAlign.Center)
-                            notice?.let { Text(it, fontSize = 12.sp, color = mojiVermilion, textAlign = TextAlign.Center) }
+                            notice?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center) }
                         }
                     }
                 }

@@ -14,9 +14,9 @@ release_commit="$(git rev-parse HEAD)"
 
 if [[ -z "${JAVA_HOME:-}" ]]; then
   for candidate in \
-    "/Users/Shared/MojiToolchains/jdk17-ascii/Contents/Home" \
+    "$(/usr/libexec/java_home -v 17 2>/dev/null || true)" \
     "/Applications/Android Studio.app/Contents/jbr/Contents/Home"; do
-    if [[ -x "$candidate/bin/java" ]]; then
+    if [[ -n "$candidate" && -x "$candidate/bin/java" ]]; then
       export JAVA_HOME="$candidate"
       break
     fi
@@ -61,7 +61,7 @@ cp androidApp/build/outputs/bundle/release/androidApp-release.aab \
   "$android_dist/Moji-v${version_name}-build${version_code}-release.aab"
 
 print "==> iOS unsigned IPA"
-DEVELOPER_DIR="${DEVELOPER_DIR:-$HOME/Downloads/Xcode.app/Contents/Developer}" \
+DEVELOPER_DIR="$HOME/Downloads/Xcode-26.3.app/Contents/Developer" \
   Scripts/build_unsigned_ipa.sh
 cp "dist/Moji-v${version_name}-build${version_code}-unsigned.ipa" \
   "$ios_dist/Moji-v${version_name}-build${version_code}-unsigned.ipa"

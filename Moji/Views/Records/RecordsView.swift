@@ -900,7 +900,7 @@ struct PersonalView: View {
 #endif
 }
 
-private struct SettingsView: View {
+struct SettingsView: View {
     @ObservedObject var store: PlanStore
     @ObservedObject private var ai = AISettingsStore.shared
     @Environment(\.dismiss) private var dismiss
@@ -950,104 +950,27 @@ private struct SettingsView: View {
     var body: some View {
         NavigationStack(path: $visualQAPath) {
             List {
-                Section("偏好") {
-                    NavigationLink {
-                        PlanDefaultsSettingsView()
-                    } label: {
-                        settingsRow(
-                            title: "计划默认值",
-                            detail: planDefaultsDetail,
-                            symbol: "checklist"
-                        )
-                    }
-
-                    NavigationLink {
-                        QuickPlanPresetSettingsView()
-                    } label: {
-                        settingsRow(
-                            title: "小组件快速添加",
-                            detail: "\(quickPlanPresetCount) 个桌面预设",
-                            symbol: "square.grid.2x2"
-                        )
-                    }
-
-                    NavigationLink {
-                        PomodoroSettingsView()
-                    } label: {
-                        settingsRow(
-                            title: "番茄钟",
-                            detail: "专注 \(focusMinutes) 分钟 · 短休 \(shortBreakMinutes) 分钟",
-                            symbol: "timer"
-                        )
-                    }
-
-                    NavigationLink {
-                        NotificationFeedbackSettingsView(store: store)
-                    } label: {
-                        settingsRow(
-                            title: "提醒与反馈",
-                            detail: notificationDetail,
-                            symbol: "bell.and.waves.left.and.right"
-                        )
-                    }
-
-                    NavigationLink {
-                        AppearanceSettingsView()
-                    } label: {
-                        settingsRow(
-                            title: "外观",
-                            detail: appearanceDetail,
-                            symbol: "paintbrush"
-                        )
-                    }
-
-                    NavigationLink {
-                        AIModelSettingsView(store: store)
-                    } label: {
-                        settingsRow(
-                            title: "AI 模型",
-                            detail: aiDetail,
-                            symbol: "cpu"
-                        )
-                    }
-                }
-
-                Section("系统与数据") {
-                    NavigationLink {
-                        PermissionSettingsView()
-                    } label: {
-                        settingsRow(
-                            title: "权限",
-                            detail: "通知与 Apple 日历",
-                            symbol: "hand.raised"
-                        )
-                    }
-
-                    NavigationLink {
-                        BackupSettingsView(store: store)
-                    } label: {
-                        settingsRow(
-                            title: "数据备份",
-                            detail: "导出、导入与换签保护",
-                            symbol: "externaldrive"
-                        )
-                    }
-
-                    NavigationLink {
-                        AboutSettingsView()
-                    } label: {
-                        settingsRow(
-                            title: "关于 Moji",
-                            detail: "版本与数据格式",
-                            symbol: "info.circle"
-                        )
-                    }
-                }
-
-                Section {
-                    LabeledContent("开发者", value: "Jerry Wong")
-                        .contentShape(Rectangle())
-                }
+                NavigationLink { AppearanceSettingsView() } label: {
+                    settingsRow(title:"外观和动效",detail:appearanceDetail,symbol:"paintbrush")
+                }.listRowBackground(Color.planCard)
+                NavigationLink { NotificationFeedbackSettingsView(store:store) } label: {
+                    settingsRow(title:"提醒",detail:notificationDetail,symbol:"bell")
+                }.listRowBackground(Color.planCard)
+                NavigationLink { AIModelSettingsView(store:store) } label: {
+                    settingsRow(title:"AI",detail:aiDetail,symbol:"cpu")
+                }.listRowBackground(Color.planCard)
+                NavigationLink { BackupSettingsView(store:store) } label: {
+                    settingsRow(title:"备份",detail:"导出、导入与换签保护",symbol:"externaldrive")
+                }.listRowBackground(Color.planCard)
+                NavigationLink { QuickPlanPresetSettingsView() } label: {
+                    settingsRow(title:"小组件",detail:"\(quickPlanPresetCount) 个桌面预设",symbol:"square.grid.2x2")
+                }.listRowBackground(Color.planCard)
+                NavigationLink { PermissionSettingsView() } label: {
+                    settingsRow(title:"权限",detail:"通知与 Apple 日历",symbol:"hand.raised")
+                }.listRowBackground(Color.planCard)
+                NavigationLink { AboutSettingsView() } label: {
+                    settingsRow(title:"关于",detail:"版本与数据格式",symbol:"info.circle")
+                }.listRowBackground(Color.planCard)
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
@@ -1332,7 +1255,7 @@ private struct QuickPlanPresetSettingsView: View {
                     quickPlanPresetsJSON = QuickPlanPresetStore.defaultJSON
                     WidgetCenter.shared.reloadTimelines(ofKind: "MojiQuickPlanWidget")
                 }
-                .foregroundStyle(Color.planVermilion)
+                .foregroundStyle(Color.planPrimary)
             }
         }
         .inkFormStyle()
@@ -1468,7 +1391,11 @@ private struct QuickPlanPresetEditorView: View {
     }
 }
 
-private struct PomodoroSettingsView: View {
+struct PomodoroSettingsView: View {
+    var timer: PomodoroEngine? = nil
+    var canSwitch = false
+    @AppStorage("moji.time.up", store: SharedPersistence.sharedDefaults) private var countUp = false
+    @AppStorage(PlanSettingsKeys.notificationSoundEnabled, store: SharedPersistence.sharedDefaults) private var sound = true
     @AppStorage(PomodoroStorageKeys.focusMinutes, store: SharedPersistence.sharedDefaults)
     private var focusMinutes = 25
     @AppStorage(PomodoroStorageKeys.shortBreakMinutes, store: SharedPersistence.sharedDefaults)
@@ -1491,6 +1418,20 @@ private struct PomodoroSettingsView: View {
     var body: some View {
         Form {
             Section {
+                if let timer {
+                    Picker("计时方式", selection: $countUp) {
+                        Text("倒着数").tag(false)
+                        Text("正着数").tag(true)
+                    }.disabled(!canSwitch)
+                    if !countUp {
+                        Picker("阶段", selection: Binding(get: { timer.phase }, set: { timer.selectPhase($0) })) {
+                            ForEach(PomodoroPhase.allCases.filter { $0 != .longBreak || longBreakEnabled }) { phase in
+                                Text(phase.displayName).tag(phase)
+                            }
+                        }.disabled(!canSwitch)
+                    }
+                    Toggle("提醒声音", isOn: $sound)
+                }
                 Stepper(value: $focusMinutes, in: 1...120) {
                     settingValue(title: "专注时长", value: "\(focusMinutes) 分钟")
                 }
@@ -1575,6 +1516,8 @@ private struct NotificationFeedbackSettingsView: View {
 
     var body: some View {
         Form {
+            Section { NavigationLink("计划默认值") { PlanDefaultsSettingsView() } }
+
             Section {
                 Toggle("允许 App 安排提醒", isOn: $planNotificationsEnabled)
                 Toggle("通知声音", isOn: $notificationSoundEnabled)
@@ -1824,7 +1767,7 @@ private struct BackupSettingsView: View {
                             systemImage: "arrow.uturn.backward"
                         )
                         .font(.footnote)
-                        .foregroundStyle(Color.planVermilion)
+                        .foregroundStyle(Color.planPrimary)
                     }
                     Button {
                         isPickingBackupFolder = true

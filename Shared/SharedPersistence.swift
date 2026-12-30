@@ -359,16 +359,26 @@ enum SharedPersistence {
     }
 
     static func load() -> PlanSnapshot {
+        withCurrentSnapshot { $0 }
+    }
+
+    /// Keep the widget session check and the local timer claim in one critical section.
+    static func withCurrentSnapshot<T>(_ read: (PlanSnapshot) -> T) -> T {
         withPersistenceLock {
             migrateDeclaredAppGroupUnlocked()
             migrateLegacyPreferencesUnlocked()
-            return loadUnlocked()
+            return read(loadUnlocked())
         }
     }
 
     @discardableResult
     static func mutate(_ mutation: (inout PlanSnapshot) -> Void) -> PlanSnapshot {
-        let result: (snapshot: PlanSnapshot, didSave: Bool) = withPersistenceLock {
+        mutateReportingCommit(mutation).snapshot
+    }
+
+    /// Deferred writers must keep their recovery copy if neither destination committed.
+    static func mutateReportingCommit(_ mutation: (inout PlanSnapshot) -> Void) -> (snapshot: PlanSnapshot, didSave: Bool) {
+        withPersistenceLock {
             migrateDeclaredAppGroupUnlocked()
             migrateLegacyPreferencesUnlocked()
 
@@ -380,10 +390,8 @@ enum SharedPersistence {
             }
             mutation(&snapshot)
             snapshot.normalize()
-            saveUnlocked(snapshot)
-            return (snapshot, true)
+            return (snapshot, saveUnlocked(snapshot))
         }
-        return result.snapshot
     }
 
     static func replace(with snapshot: PlanSnapshot) {
@@ -547,10 +555,12 @@ enum SharedPersistence {
         return snapshot
     }
 
-    private static func saveUnlocked(_ snapshot: PlanSnapshot) {
+    @discardableResult
+    private static func saveUnlocked(_ snapshot: PlanSnapshot) -> Bool {
         var current = snapshot
         current.schemaVersion = PlanSnapshot.currentSchemaVersion
-        guard let data = try? encoder.encode(current) else { return }
+        guard let data = try? encoder.encode(current) else { return false }
+        var wroteFile = false
 
         if let primaryURL = primarySnapshotURL {
             do {
@@ -568,6 +578,7 @@ enum SharedPersistence {
                     try? fileManager.copyItem(at: primaryURL, to: backupURL)
                 }
                 try data.write(to: primaryURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                wroteFile = true
             } catch {
                 // UserDefaults remains the authoritative copy if file protection is unavailable.
             }
@@ -578,7 +589,8 @@ enum SharedPersistence {
         // should find the save already complete, not a new file about to be
         // overwritten by this one.
         sharedDefaults.set(data, forKey: snapshotKey)
-        sharedDefaults.synchronize()
+        let synchronized = sharedDefaults.synchronize()
+        return wroteFile || synchronized
     }
 
     private static func migrateLegacyPreferencesUnlocked() {

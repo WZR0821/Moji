@@ -43,6 +43,9 @@
 		342558AA459EADB37A56A105 /* PlanModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AB07C47179E6508BCA19298 /* PlanModels.swift */; };
 		46C203E07603B963A8D7C3FD /* PlanColors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A82384D309BAD4708FCF1F /* PlanColors.swift */; };
 		5C49DE2AA0B407FCC52DD0AB /* RecordEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1332B79C776C13B6E05C488F /* RecordEditorView.swift */; };
+		DA260000000000000000000B /* StageTwoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA260000000000000000000A /* StageTwoTests.swift */; };
+		3364C2ECB873469B94D7D346 /* MojiWritingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D44D4CF14965E82B962955E0 /* MojiWritingTests.swift */; };
+		488FA40AD69F9BCD6FDD14A0 /* MojiIndexTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17415745932B87D8932BF4D3 /* MojiIndexTests.swift */; };
 		5DF49C4AEDFC2B4C6D792B22 /* MojiCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0A5F22E4258D7B0BE5D0D26 /* MojiCoreTests.swift */; };
 		63B9E500D034EDE8B38987F5 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE74EA9095AF45FB08C7EFE6 /* DashboardView.swift */; };
 		773ADA2BBDED4457E388AF65 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8345810D2752DD61637A598B /* ContentView.swift */; };
@@ -56,6 +59,17 @@
 		A4C45DBADFADC405C7D7BDD7 /* MojiApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84580816F4D8CAF4177EDE67 /* MojiApp.swift */; };
 		B2170E6E222C38105D3AAFDE /* ImportantCountdownWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F71C1E9E247373BA18E99AF /* ImportantCountdownWidget.swift */; };
 		C3F84366081E440414909A54 /* SharedPersistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CF703C26466C2387B8C7374 /* SharedPersistence.swift */; };
+		DA2600000000000000000003 /* CountUpSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA2600000000000000000002 /* CountUpSession.swift */; };
+		DA2600000000000000000005 /* MemoChanges.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA2600000000000000000004 /* MemoChanges.swift */; };
+		DA2600000000000000000007 /* MemoDraftJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA2600000000000000000006 /* MemoDraftJournal.swift */; };
+		DA2600000000000000000009 /* PlanAgenda.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA2600000000000000000008 /* PlanAgenda.swift */; };
+		5E292B5A6B93FB9398A44B41 /* MojiFindView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF7301265D309417254C886B /* MojiFindView.swift */; };
+		D016275A8E43C4FDBADBE15F /* MojiWriteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9E8A12526E172095ED6C5E6 /* MojiWriteView.swift */; };
+		69539E6AB93F07673F5369AB /* MojiMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB179B82ED1E7A637D65017D /* MojiMotion.swift */; };
+		FD448A94E4615722B408A6B5 /* MojiWriting.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF973B9FC12AB6616A3ADBCC /* MojiWriting.swift */; };
+		8D9F12570063B6BDD72018D6 /* MojiTimeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECDF64194984071D74F09E24 /* MojiTimeView.swift */; };
+		44A4B13B765451BB45F2F7C0 /* MojiDaysView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A75287DDA4C3F22A1B25F880 /* MojiDaysView.swift */; };
+		4DDAA53C4E66EABC7393B9A7 /* MojiIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = A67C9BB6FE2A8469B84AF303 /* MojiIndex.swift */; };
 		CBB93044BEBF2B1F8ABB3D49 /* PlanStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A2FAE32E2172B2B0843064D /* PlanStore.swift */; };
 		D45AA6445ED9780CF4DF6154 /* RecordsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68B3E5FEE2F221CD05840D75 /* RecordsView.swift */; };
 		D949915FBB0859B0BABFD5EE /* WidgetActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79A42A5AC2425610F728B4B2 /* WidgetActions.swift */; };
@@ -150,6 +164,17 @@
 		F17000000000000000000002 /* AppGroupResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppGroupResolver.swift; sourceTree = "<group>"; };
 		3CF703C26466C2387B8C7374 /* SharedPersistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedPersistence.swift; sourceTree = "<group>"; };
 		43932251CF5E7CA8DAE1246D /* MojiTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MojiTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		DA2600000000000000000002 /* CountUpSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CountUpSession.swift; sourceTree = "<group>"; };
+		DA2600000000000000000004 /* MemoChanges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoChanges.swift; sourceTree = "<group>"; };
+		DA2600000000000000000006 /* MemoDraftJournal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoDraftJournal.swift; sourceTree = "<group>"; };
+		DA2600000000000000000008 /* PlanAgenda.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanAgenda.swift; sourceTree = "<group>"; };
+		AF7301265D309417254C886B /* MojiFindView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MojiFindView.swift; sourceTree = "<group>"; };
+		F9E8A12526E172095ED6C5E6 /* MojiWriteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MojiWriteView.swift; sourceTree = "<group>"; };
+		AB179B82ED1E7A637D65017D /* MojiMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MojiMotion.swift; sourceTree = "<group>"; };
+		CF973B9FC12AB6616A3ADBCC /* MojiWriting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MojiWriting.swift; sourceTree = "<group>"; };
+		ECDF64194984071D74F09E24 /* MojiTimeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MojiTimeView.swift; sourceTree = "<group>"; };
+		A75287DDA4C3F22A1B25F880 /* MojiDaysView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MojiDaysView.swift; sourceTree = "<group>"; };
+		A67C9BB6FE2A8469B84AF303 /* MojiIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MojiIndex.swift; sourceTree = "<group>"; };
 		4A2FAE32E2172B2B0843064D /* PlanStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanStore.swift; sourceTree = "<group>"; };
 		59A82384D309BAD4708FCF1F /* PlanColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanColors.swift; sourceTree = "<group>"; };
 		5F60FAAFFBFA7A793D5F772A /* MojiWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = MojiWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -159,6 +184,9 @@
 		8240E8498D11F4B5708787B4 /* MojiWidgetBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MojiWidgetBundle.swift; sourceTree = "<group>"; };
 		8345810D2752DD61637A598B /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		84580816F4D8CAF4177EDE67 /* MojiApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MojiApp.swift; sourceTree = "<group>"; };
+		DA260000000000000000000A /* StageTwoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StageTwoTests.swift; sourceTree = "<group>"; };
+		D44D4CF14965E82B962955E0 /* MojiWritingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MojiWritingTests.swift; sourceTree = "<group>"; };
+		17415745932B87D8932BF4D3 /* MojiIndexTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MojiIndexTests.swift; sourceTree = "<group>"; };
 		A0A5F22E4258D7B0BE5D0D26 /* MojiCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MojiCoreTests.swift; sourceTree = "<group>"; };
 		A1E62E6F123A8660D45E5C1E /* WeeklySummaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklySummaryView.swift; sourceTree = "<group>"; };
 		A7C14E2B93D84F21A114C002 /* PlanCalendarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanCalendarView.swift; sourceTree = "<group>"; };
@@ -297,6 +325,17 @@
 				A1B2C3D4E5F60718293A4B5C /* PomodoroEngine.swift */,
 				8345810D2752DD61637A598B /* ContentView.swift */,
 				84580816F4D8CAF4177EDE67 /* MojiApp.swift */,
+				DA2600000000000000000002 /* CountUpSession.swift */,
+				DA2600000000000000000004 /* MemoChanges.swift */,
+				DA2600000000000000000006 /* MemoDraftJournal.swift */,
+				DA2600000000000000000008 /* PlanAgenda.swift */,
+				AF7301265D309417254C886B /* MojiFindView.swift */,
+				F9E8A12526E172095ED6C5E6 /* MojiWriteView.swift */,
+				AB179B82ED1E7A637D65017D /* MojiMotion.swift */,
+				CF973B9FC12AB6616A3ADBCC /* MojiWriting.swift */,
+				ECDF64194984071D74F09E24 /* MojiTimeView.swift */,
+				A75287DDA4C3F22A1B25F880 /* MojiDaysView.swift */,
+				A67C9BB6FE2A8469B84AF303 /* MojiIndex.swift */,
 				4A2FAE32E2172B2B0843064D /* PlanStore.swift */,
 				F1B100000000000000000001 /* MojiShortcuts.swift */,
 			);
@@ -318,6 +357,9 @@
 		CF3C98FE7D31251269259510 /* MojiTests */ = {
 			isa = PBXGroup;
 			children = (
+				DA260000000000000000000A /* StageTwoTests.swift */,
+				D44D4CF14965E82B962955E0 /* MojiWritingTests.swift */,
+				17415745932B87D8932BF4D3 /* MojiIndexTests.swift */,
 				A0A5F22E4258D7B0BE5D0D26 /* MojiCoreTests.swift */,
 			);
 			path = MojiTests;
@@ -519,6 +561,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				DA260000000000000000000B /* StageTwoTests.swift in Sources */,
+				3364C2ECB873469B94D7D346 /* MojiWritingTests.swift in Sources */,
+				488FA40AD69F9BCD6FDD14A0 /* MojiIndexTests.swift in Sources */,
 				5DF49C4AEDFC2B4C6D792B22 /* MojiCoreTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -557,6 +602,17 @@
 				F1A100000000000000000024 /* AIDailyBrief.swift in Sources */,
 				F1A100000000000000000026 /* AIProactiveViews.swift in Sources */,
 				F1A100000000000000000028 /* SpeechCapture.swift in Sources */,
+				DA2600000000000000000003 /* CountUpSession.swift in Sources */,
+				DA2600000000000000000005 /* MemoChanges.swift in Sources */,
+				DA2600000000000000000007 /* MemoDraftJournal.swift in Sources */,
+				DA2600000000000000000009 /* PlanAgenda.swift in Sources */,
+				5E292B5A6B93FB9398A44B41 /* MojiFindView.swift in Sources */,
+				D016275A8E43C4FDBADBE15F /* MojiWriteView.swift in Sources */,
+				69539E6AB93F07673F5369AB /* MojiMotion.swift in Sources */,
+				FD448A94E4615722B408A6B5 /* MojiWriting.swift in Sources */,
+				8D9F12570063B6BDD72018D6 /* MojiTimeView.swift in Sources */,
+				44A4B13B765451BB45F2F7C0 /* MojiDaysView.swift in Sources */,
+				4DDAA53C4E66EABC7393B9A7 /* MojiIndex.swift in Sources */,
 				CBB93044BEBF2B1F8ABB3D49 /* PlanStore.swift in Sources */,
 				5C49DE2AA0B407FCC52DD0AB /* RecordEditorView.swift in Sources */,
 				D45AA6445ED9780CF4DF6154 /* RecordsView.swift in Sources */,
@@ -738,7 +794,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-			CURRENT_PROJECT_VERSION = 49;
+			CURRENT_PROJECT_VERSION = 50;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -758,7 +814,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-			MARKETING_VERSION = 1.11.0;
+			MARKETING_VERSION = 2.0.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -841,7 +897,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-			CURRENT_PROJECT_VERSION = 49;
+			CURRENT_PROJECT_VERSION = 50;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -855,7 +911,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-			MARKETING_VERSION = 1.11.0;
+			MARKETING_VERSION = 2.0.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

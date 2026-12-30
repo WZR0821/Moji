@@ -1,11 +1,11 @@
 #!/bin/zsh
 set -euo pipefail
 
-destination="/Users/Shared/MojiKeystore"
+destination="${MOJI_KEYSTORE_DIR:-${HOME:h}/Shared/MojiKeystore}"
 keystore="$destination/moji-release.jks"
 properties="${0:A:h:h}/keystore.properties"
 recovery="$destination/RECOVERY.txt"
-jdk_home="${JAVA_HOME:-/Users/Shared/MojiToolchains/jdk17-ascii/Contents/Home}"
+jdk_home="${JAVA_HOME:-$(/usr/libexec/java_home -v 17)}"
 
 mkdir -p "$destination"
 chmod 700 "$destination"

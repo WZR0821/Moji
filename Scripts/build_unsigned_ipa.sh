@@ -12,20 +12,9 @@ latest_ipa_path="$dist_dir/Moji-unsigned.ipa"
 marketing_version="$(sed -n 's/^versionName=//p' "$project_root/version.properties")"
 build_number="$(sed -n 's/^versionCode=//p' "$project_root/version.properties")"
 
-if [[ -z "${DEVELOPER_DIR:-}" ]]; then
-  for candidate in \
-    "/Applications/Xcode.app/Contents/Developer" \
-    "$HOME/Downloads/Xcode.app/Contents/Developer" \
-    "$HOME/Applications/Xcode.app/Contents/Developer"; do
-    if [[ -x "$candidate/usr/bin/xcodebuild" ]]; then
-      export DEVELOPER_DIR="$candidate"
-      break
-    fi
-  done
-fi
-
-if [[ -z "${DEVELOPER_DIR:-}" || ! -x "$DEVELOPER_DIR/usr/bin/xcodebuild" ]]; then
-  print -u2 "未找到完整 Xcode。请设置 DEVELOPER_DIR=/path/to/Xcode.app/Contents/Developer"
+export DEVELOPER_DIR="$HOME/Downloads/Xcode-26.3.app/Contents/Developer"
+if [[ ! -x "$DEVELOPER_DIR/usr/bin/xcodebuild" ]]; then
+  print -u2 "未找到 Xcode 26.3，请检查 $DEVELOPER_DIR"
   exit 1
 fi
 

@@ -436,41 +436,10 @@ struct InkWashBackground: View {
     private var paperTextureEnabled = true
 
     var body: some View {
-        GeometryReader { proxy in
-            ZStack {
-                Color.planBackground
-
-                if paperTextureEnabled {
-                    InkPaperFibers(intensity: colorScheme == .dark ? 1.08 : 0.92)
-                }
-
-                // The two corner washes were faint enough to disappear on a
-                // bright screen, so the page read as plain paper. They are
-                // still background — just dark enough to be seen.
-                InkFocusBloomView(
-                    opacity: colorScheme == .dark ? 0.150 : 0.128
-                )
-                .frame(
-                    width: proxy.size.width * 1.10,
-                    height: proxy.size.width * 1.10
-                )
-                .position(
-                    x: proxy.size.width * 0.90,
-                    y: proxy.size.height * 0.06
-                )
-
-                InkFocusBloomView(
-                    opacity: colorScheme == .dark ? 0.108 : 0.092
-                )
-                .frame(
-                    width: proxy.size.width * 0.94,
-                    height: proxy.size.width * 0.94
-                )
-                .rotationEffect(.degrees(24))
-                .position(
-                    x: proxy.size.width * 0.06,
-                    y: proxy.size.height * 0.87
-                )
+        ZStack {
+            Color.planBackground
+            if paperTextureEnabled {
+                InkPaperFibers(intensity: colorScheme == .dark ? 1.08 : 0.92)
             }
         }
         .ignoresSafeArea()

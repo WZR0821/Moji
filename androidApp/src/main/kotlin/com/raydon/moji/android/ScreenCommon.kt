@@ -144,17 +144,9 @@ fun MojiScreen(sheetFraction: Float? = null, sheetHeight: Dp? = null, opaqueTopI
 
 @Composable
 fun MojiPaperScreen(content: @Composable () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
         if (LocalPaperTexture.current) PaperFibers(Modifier.fillMaxSize(), if (dark) 1.08f else 0.92f)
-        InkAsset(
-            "InkFocusBloom",
-            Modifier.size(maxWidth * 1.10f).offset(x = maxWidth * 0.35f, y = maxHeight * 0.06f - maxWidth * 0.55f).alpha(if (dark) 0.150f else 0.128f),
-        )
-        InkAsset(
-            "InkFocusBloom",
-            Modifier.size(maxWidth * 0.94f).offset(x = maxWidth * -0.41f, y = maxHeight * 0.87f - maxWidth * 0.47f).rotate(24f).alpha(if (dark) 0.108f else 0.092f),
-        )
         Box(Modifier.fillMaxSize()) { content() }
     }
 }
@@ -189,20 +181,33 @@ fun InkAsset(
     /** Null keeps the usual fit (crop for strokes); FillBounds is SwiftUI's plain .resizable(). */
     contentScale: ContentScale? = null,
 ) {
-    val context = LocalContext.current
-    val bitmap = remember(name) {
-        runCatching {
-            context.assets.open("$name.imageset/$name.png").use(BitmapFactory::decodeStream)
-        }.getOrNull()
-    }
-    bitmap?.let {
-        Image(
-            bitmap = it.asImageBitmap(),
-            contentDescription = null,
-            modifier = modifier.clipToBounds(),
-            contentScale = contentScale ?: if (name.contains("Divider") || name in listOf("InkHeaderWash", "InkProgressBar", "InkTaskStrike")) ContentScale.Crop else ContentScale.Fit,
-            colorFilter = ColorFilter.tint(tint),
-        )
+    val app = LocalContext.current.applicationContext
+    androidx.compose.runtime.key(name) {
+        // Only the O(1) cache lookup runs in composition. Decodes share one
+        // background lock, distinct from the LRU lock used by cached hits.
+        val bitmap = androidx.compose.runtime.produceState(MojiBitmap.peek(name), name) {
+            if (value == null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                MojiBitmap.get(name) {
+                    val file = if (name.startsWith("InkTab") || name == "InkSealBi") name + "@3x" else name
+                    try {
+                        app.assets.open("$name.imageset/$file.png").use(BitmapFactory::decodeStream)
+                    } catch (_: java.io.IOException) {
+                        null
+                    }
+                }
+            }
+        }.value
+        if (bitmap == null) {
+            Box(modifier)
+        } else {
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = null,
+                modifier = modifier.clipToBounds(),
+                contentScale = contentScale ?: if (name.contains("Divider") || name in listOf("InkHeaderWash", "InkProgressBar", "InkTaskStrike")) ContentScale.Crop else ContentScale.Fit,
+                colorFilter = ColorFilter.tint(tint),
+            )
+        }
     }
 }
 
@@ -725,18 +730,27 @@ fun SectionCaption(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
+private fun paperPickerTheme() = if (MaterialTheme.colorScheme.background.luminance() < .5f) {
+    R.style.MojiPaperPickerDark
+} else {
+    R.style.MojiPaperPickerLight
+}
+
+@Composable
 fun rememberDatePicker(onDate: (LocalDate) -> Unit): (LocalDate) -> Unit {
     val context = LocalContext.current
+    val theme = paperPickerTheme()
     return { initial ->
-        DatePickerDialog(context, { _, year, month, day -> onDate(LocalDate.of(year, month + 1, day)) }, initial.year, initial.monthValue - 1, initial.dayOfMonth).show()
+        DatePickerDialog(context, theme, { _, year, month, day -> onDate(LocalDate.of(year, month + 1, day)) }, initial.year, initial.monthValue - 1, initial.dayOfMonth).show()
     }
 }
 
 @Composable
 fun rememberTimePicker(onTime: (LocalTime) -> Unit): (LocalTime) -> Unit {
     val context = LocalContext.current
+    val theme = paperPickerTheme()
     return { initial ->
-        TimePickerDialog(context, { _, hour, minute -> onTime(LocalTime.of(hour, minute)) }, initial.hour, initial.minute, true).show()
+        TimePickerDialog(context, theme, { _, hour, minute -> onTime(LocalTime.of(hour, minute)) }, initial.hour, initial.minute, true).show()
     }
 }
 
@@ -750,4 +764,18 @@ fun phaseName(raw: String): String = when (raw) {
     "shortBreak" -> "短休息"
     "longBreak" -> "长休息"
     else -> "专注"
+}
+
+// Reuse decoded ink assets across visible rows and weeks.
+private object MojiBitmap {
+    private val cache=object:android.util.LruCache<String,android.graphics.Bitmap>(16*1024*1024){
+        override fun sizeOf(key:String,value:android.graphics.Bitmap)=value.byteCount
+    }
+    fun peek(name: String): android.graphics.Bitmap? = cache.get(name)
+    @Synchronized fun get(name:String,load:()->android.graphics.Bitmap?):android.graphics.Bitmap? =
+        cache.get(name) ?: load()?.also{cache.put(name,it)}
+}
+internal object MojiEntrance {
+    private val visited=mutableSetOf<String>()
+    fun first(page:String):Boolean = visited.add(page)
 }

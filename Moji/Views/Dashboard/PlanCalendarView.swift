@@ -1067,7 +1067,7 @@ struct PlanCalendarView: View {
     }
 
     private func pagingGesture(width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 12)
+        DragGesture(minimumDistance: 12, coordinateSpace: .global)
             .onChanged { value in
                 if dragAxis == nil {
                     // Decide once, on the first movement large enough to mean

@@ -191,8 +191,6 @@ struct CheckInEditorView: View {
                     : (kind == .planned ? "编辑计划" : "记录已做")
             )
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Color.planBackground, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { IMETextInput.commit { if hasEdits { confirmsDiscard = true } else { dismiss() } } }
@@ -752,11 +750,14 @@ struct RecordEditorView: View {
     @State private var endDate: Date
     @State private var note: String
 
-    init(store: PlanStore, record: TimeRecord? = nil) {
+    init(store: PlanStore, record: TimeRecord? = nil, initialDate: Date? = nil) {
         self.store = store
         self.record = record
 
-        let now = Date().roundedDownToMinute()
+        let now = initialDate.flatMap { day in
+            Calendar.current.isDateInToday(day) && Calendar.current.component(.hour, from: Date()) > 0
+                ? nil : Calendar.current.date(bySettingHour: 10, minute: 0, second: 0, of: day)
+        } ?? Date().roundedDownToMinute()
         _title = State(initialValue: record?.title ?? "")
         _category = State(initialValue: record?.category ?? .study)
         _scheduleKind = State(initialValue: record?.effectiveScheduleKind ?? .exactTime)

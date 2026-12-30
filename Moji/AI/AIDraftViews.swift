@@ -493,22 +493,20 @@ struct DraftUndoToast: View {
                     Text(notice)
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(Color.planPrimary)
-                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 6)
                     if store.draftUndo != nil {
                         Button("撤销") { store.undoDrafts() }
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(Color.planVermilion)
-                            .buttonStyle(.plain)
-                            .frame(minWidth: 44, minHeight: 32)
-                            .contentShape(Rectangle())
+                            .foregroundStyle(Color.planPrimary)
+                            .buttonStyle(MojiToolButton()).fixedSize(horizontal: true, vertical: false)
                             .accessibilityIdentifier("draft.undo")
                     }
                 }
                 .padding(.leading, 16)
                 .padding(.trailing, 10)
-                .padding(.vertical, 8)
-                .inkPaperSurface(cornerRadius: 18, borderColor: Color.planPrimary.opacity(0.18))
+                .padding(.vertical, 2).frame(minHeight: 48)
+                .modifier(MojiPaperTools())
                 .padding(.horizontal, PlanLayout.pageHorizontalPadding)
                 .padding(.bottom, 58)
                 .transition(.move(edge: .bottom).combined(with: .opacity))

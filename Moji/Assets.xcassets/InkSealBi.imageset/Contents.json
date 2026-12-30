@@ -1,0 +1,26 @@
+{
+  "images": [
+    {
+      "filename": "InkSealBi.png",
+      "idiom": "universal",
+      "scale": "1x"
+    },
+    {
+      "filename": "InkSealBi@2x.png",
+      "idiom": "universal",
+      "scale": "2x"
+    },
+    {
+      "filename": "InkSealBi@3x.png",
+      "idiom": "universal",
+      "scale": "3x"
+    }
+  ],
+  "properties": {
+    "template-rendering-intent": "template"
+  },
+  "info": {
+    "version": 1,
+    "author": "xcode"
+  }
+}

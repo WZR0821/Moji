@@ -194,17 +194,17 @@ struct PlanImportView: View {
                         Spacer(minLength: 0)
                         Text("\(cleanText.count)")
                             .font(.caption.monospacedDigit())
-                            .foregroundStyle(isTooLong ? Color.planVermilion : Color.planSecondary.opacity(0.7))
+                            .foregroundStyle(isTooLong ? Color.planPrimary : Color.planSecondary.opacity(0.7))
                     }
 
                     if let failure {
                         Text(failure)
                             .font(.footnote)
-                            .foregroundStyle(Color.planVermilion)
+                            .foregroundStyle(Color.planPrimary)
                     } else if isTooLong {
                         Text("内容太长了，请缩短到 6,000 字以内。")
                             .font(.footnote)
-                            .foregroundStyle(Color.planVermilion)
+                            .foregroundStyle(Color.planPrimary)
                     } else {
                         Text("截图里的字在本机识别，只把文字发给模型。")
                             .font(.caption)

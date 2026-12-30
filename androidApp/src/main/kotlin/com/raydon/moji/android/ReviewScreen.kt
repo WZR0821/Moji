@@ -60,6 +60,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.raydon.moji.android.ai.AIClock
 import com.raydon.moji.android.ai.AIQAFixture
+import com.raydon.moji.android.ai.seedArchiveForQA
 import com.raydon.moji.android.ai.AIWeeklyLetter
 import com.raydon.moji.android.ai.AIWeeklyLetterState
 import com.raydon.moji.android.ai.WeeklyLetter
@@ -114,7 +115,7 @@ fun ReviewScreen(
         letterState.markNotifyAsked()
         AIWeeklyLetterNotifier.reschedule(context)
     }
-    LaunchedEffect(qaRoute, snapshot.records.size) { if (!didQA && qaRoute.isNotEmpty() && snapshot.records.isNotEmpty()) {
+    LaunchedEffect(qaRoute, snapshot.records.size) { if (BuildConfig.DEBUG && !didQA && qaRoute.isNotEmpty() && snapshot.records.isNotEmpty()) {
         didQA = true
         if (qaRoute.startsWith("settings") || qaRoute == "ai-settings-help") showSettings = true
         else when (qaRoute) { "review-week", "ai-nextweek-offer" -> secondaryRoute = "weekly"; "review-month" -> secondaryRoute = "monthly"; "review-records" -> secondaryRoute = "records"; "goal", "reflection", "next-week", "record-editor", "record-untimed", "ai-reflection", "ai-reflection-applied", "ai-reflection-auto", "ai-next-week" -> qaEditor = qaRoute
@@ -123,6 +124,7 @@ fun ReviewScreen(
     // ai-letter-archive / ai-letter-detail: three earlier letters, then their list or one of them.
     LaunchedEffect(letterQA) {
         if (!BuildConfig.DEBUG || letterQA.isEmpty()) return@LaunchedEffect
+        if (!BuildConfig.DEBUG) return@LaunchedEffect
         letterState.seedArchiveForQA(AIClock.now())
         kotlinx.coroutines.delay(500)
         if (letterQA == "ai-letter-archive") showsLetterArchive = true
@@ -371,7 +373,7 @@ internal fun ListBulletRectangleIcon(color: Color) {
 }
 
 @Composable
-private fun SettingsDialog(
+internal fun SettingsDialog(
     viewModel: MojiViewModel,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
@@ -414,62 +416,33 @@ private fun SettingsDialog(
 
 @Composable
 private fun SettingsIndex(viewModel: MojiViewModel, onOpen: (String) -> Unit) {
-    val schedule = scheduleOptions.firstOrNull { it.first == viewModel.defaultScheduleKind }?.second ?: "全天"
-    val estimate = if (viewModel.defaultPlannedDurationEnabled) "预计 ${editorDuration(viewModel.defaultPlannedMinutes.toLong())}" else "不估算时长"
-    val carry = if (viewModel.carriesOver) "未完成顺延" else "只看当天"
-    val appearance = when (viewModel.appearance) { "light" -> "浅色宣纸"; "dark" -> "深色墨夜"; else -> "跟随系统" }
-    val texture = if (viewModel.paperTextureEnabled) "纹理开" else "纹理关"
-    val motion = when (viewModel.inkMotionLevel) { "reduced" -> "轻量"; "off" -> "关闭"; else -> "完整" }
-    val reminder = if (viewModel.notificationsEnabled) "提醒开" else "提醒关"
-    val sound = if (viewModel.soundEnabled) "声音开" else "静音"
-    // iPhone reference: "偏好" glyph top at 144pt, card-bottom→next header glyph 36.7pt, card→card 35.4pt.
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 20.dp, top = 15.7.dp, bottom = 24.dp)) {
-        item { SectionCaption("偏好", Modifier.padding(horizontal = 20.dp)) }
+    val appearance=when(viewModel.appearance){"light"->"浅色宣纸";"dark"->"深色墨夜";else->"跟随系统"}
+    val motion=when(viewModel.inkMotionLevel){"reduced"->"轻量";"off"->"关闭";else->"完整"}
+    val ai by com.raydon.moji.android.ai.AISettingsStore.shared.settings.collectAsStateWithLifecycle()
+    val keys by com.raydon.moji.android.ai.AISettingsStore.shared.keyedIDs.collectAsStateWithLifecycle()
+    LazyColumn(Modifier.fillMaxSize(),contentPadding=androidx.compose.foundation.layout.PaddingValues(20.dp)){
         item {
             SettingsGroup {
-                // SF "checklist", "square.grid.2x2" and "timer" at body size use the SF look-alike glyphs.
-                SettingsRow(MojiIcon.TabChecklist, "计划默认值", "${categoryName(viewModel.defaultCategory)} · $schedule · $estimate · $carry", 21.dp) { onOpen("defaults") }
+                SettingsRow(MojiIcon.Brush,"外观和动效","$appearance · 运笔$motion"){onOpen("appearance")}
                 SettingsSeparator()
-                SettingsRow(MojiIcon.GridSF, "小组件快速添加", "3 个桌面预设", 22.dp) { onOpen("widgets") }
+                SettingsRow(MojiIcon.Bell,"提醒","计划默认值、通知和反馈"){onOpen("notifications")}
                 SettingsSeparator()
-                SettingsRow(MojiIcon.TimerSF, "番茄钟", "专注 ${viewModel.defaultFocusMinutes} 分钟 · 短休 ${viewModel.shortBreakMinutes} 分钟", 22.dp) { onOpen("pomodoro") }
+                SettingsRow(MojiIcon.Cpu,"AI",com.raydon.moji.android.ai.aiSettingsSummary(ai,keys)){onOpen("ai")}
                 SettingsSeparator()
-                SettingsRow(MojiIcon.Bell, "提醒与反馈", "全天 ${viewModel.allDayReminderHour.toString().padStart(2, '0')}:00 · $reminder · $sound") { onOpen("notifications") }
+                SettingsRow(MojiIcon.Backup,"备份","导出、导入与换签保护"){onOpen("backup")}
                 SettingsSeparator()
-                SettingsRow(MojiIcon.Brush, "外观", "$appearance · $texture · 运笔$motion") { onOpen("appearance") }
+                SettingsRow(MojiIcon.GridSF,"小组件","3 个桌面预设"){onOpen("widgets")}
                 SettingsSeparator()
-                val aiSettings by com.raydon.moji.android.ai.AISettingsStore.shared.settings.collectAsStateWithLifecycle()
-                val aiKeyed by com.raydon.moji.android.ai.AISettingsStore.shared.keyedIDs.collectAsStateWithLifecycle()
-                SettingsRow(MojiIcon.Cpu, "AI 模型", com.raydon.moji.android.ai.aiSettingsSummary(aiSettings, aiKeyed)) { onOpen("ai") }
+                SettingsRow(MojiIcon.Hand,"权限","通知与系统日历"){onOpen("permissions")}
+                SettingsSeparator()
+                SettingsRow(MojiIcon.Info,"关于","版本与数据格式"){onOpen("about")}
             }
-            Spacer(Modifier.height(34.4.dp))
-        }
-        item { SectionCaption("系统与数据", Modifier.padding(horizontal = 20.dp)) }
-        item {
-            SettingsGroup {
-                SettingsRow(MojiIcon.Hand, "权限", "通知与系统日历") { onOpen("permissions") }
-                SettingsSeparator()
-                SettingsRow(MojiIcon.Backup, "数据备份", "导出、导入与换签保护") { onOpen("backup") }
-                SettingsSeparator()
-                SettingsRow(MojiIcon.Info, "关于 Moji", "版本与数据格式", 21.dp) { onOpen("about") }
-            }
-            Spacer(Modifier.height(35.4.dp))
-        }
-        item {
-            SettingsGroup {
-                Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("开发者", fontSize = 17.sp)
-                    Spacer(Modifier.weight(1f))
-                    Text("Jerry Wong", color = iosSecondaryLabel, fontSize = 17.sp)
-                }
-            }
-            Spacer(Modifier.height(24.dp))
         }
     }
 }
 
 private val settingsGroupColor: Color
-    @Composable get() = if (MaterialTheme.colorScheme.background == com.raydon.moji.ui.MojiPalette.PaperDark) Color(0xFF2C2C2E) else Color.White
+    @Composable get() = MaterialTheme.colorScheme.surface
 
 @Composable
 private fun SettingsGroup(content: @Composable () -> Unit) {
@@ -559,7 +532,7 @@ private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -
 }
 
 private fun settingsPageTitle(page: String): String = when (page) {
-    "defaults" -> "计划默认值"
+    "defaults", "notifications:defaults" -> "计划默认值"
     "widgets" -> "快速添加预设"
     in listOf("widgets:0", "widgets:1", "widgets:2") -> "编辑预设"
     "pomodoro" -> "番茄钟"

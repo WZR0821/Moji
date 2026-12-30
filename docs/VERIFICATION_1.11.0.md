@@ -22,19 +22,19 @@
 | 检查 | 实际结果 | 证据 |
 | --- | --- | --- |
 | 版本号 | 约 13:10 改了三处：`version.properties`（1.11.0 / 49）、`Moji.xcodeproj/project.pbxproj` 工程级 Debug 和 Release 的 `MARKETING_VERSION`、`CURRENT_PROJECT_VERSION`，以及 `project.yml`。`plutil -lint` 通过。搜过已跟踪文件：docs 和 README 以外，旧版本号只剩代码注释里的「1.10.0」，以及 `libs.versions.toml` 里 serialization 库的版本号 1.10.0 | — |
-| iOS 编译 | 第二轮改动后，13:36:21–13:37:00 编译测试包：0 错误 0 警告，包里是 1.11.0（49） | `/Users/Shared/MojiBuilds/1.11.0-queue/ios-check.log` |
+| iOS 编译 | 第二轮改动后，13:36:21–13:37:00 编译测试包：0 错误 0 警告，包里是 1.11.0（49） | `<build-root>/1.11.0-queue/ios-check.log` |
 | iOS 单元测试 | 13:37:46–13:38:54 在模拟器上用最终代码跑完整套：244 项通过，0 失败。按类分：核心 110、1.10.0 那批 25、工作流 16、AI 草稿 14、App Group 13，快速编辑、AI 设置、本机识别各 8，晚间收尾、本周来信各 7，今日提要、AI 当天状态、写入记录各 6，今天页 4，主动出现的开关 3，分享收件箱 2，存储重入 1。第一轮 13:22–13:24 也跑过一次整套，同样 244 项通过。13:09 第一次排队时，别的会话留着一台空闲的模拟器开着，被守护脚本拒绝，没有跑；守护脚本改成只认墨记自己那台模拟器，之后才跑 | `1.11.0-queue/ios-tests-capture-round2.log`，结果包 `tests.xcresult` |
 | iOS 设备 Release | 14:01:27–14:05:14 构建成功，0 警告 | `1.11.0-queue/ios-release.log` |
 | IPA 校验 | ZIP 校验通过。App、小组件和分享扩展都是 1.11.0（49），都是临时签名，签名里都有 `group.com.raydon.minuteplan`。没有描述文件。脚本最后打印的是“临时签名……符合预期” | 本节下方 |
 | iOS 覆盖升级 | 14:05:34–14:06:47 先编 1.10.0（48）调试包，源码用 `git archive` 从 1.10.0 的提交 `658010d` 导出，放在仓库外。14:07:07–14:09:40 在 QA 模拟器上做升级：卸载后装 1.10.0，用示例数据写入存储；再用 `simctl install` 把 1.11.0（49）调试包装在上面，不带任何调试参数打开。存储前后都是 schema 13：计划 6、倒数日 3、备忘 3、记录 4、周目标 1、周复盘 1、模板 1。计划标题的摘要都是 `694f7c6ab3f1`。装新版时模拟器换了数据目录的编号，数据跟着搬了过去，1.10.0 时也是这样。调试包默认打开计划页，所以两张截图都是计划页，内容相同；1.11.0 那张底部多了「今天」页签。日志里第一处「launch 1.11.0 plain」其实是 1.10.0 的普通启动，是脚本的标签印错了，已改正 | `1.11.0-queue/ios-upgrade.log`、`ios-upgrade-build.log`，截图在 `build/1.11.0-qa/upgrade/` |
 | Android 编译与单元测试 | 最后一次调试包 13:51:08–13:52:39：App 单元测试通过，编译只有一条原来就有的警告（`MojiViewModel.kt:350`，多余的安全调用；就是 1.10.0 记的第 289 行，本版在它前面加了代码）。之前三次（10:45、13:27–13:30、13:42–13:44）也都通过 | `1.11.0-queue/android-check.log`（之前是 `android-check-round1.log`、`android-check-round2.log`） |
-| Android 签名正式包 | 13:55:34–14:01:06 一次 Gradle 跑完。两套单元测试都加了 `--rerun`，结果 XML 的时间是 13:56:06–13:56:15，是这次真跑的：core 38 项、App 166 项，0 失败 0 跳过。APK 和 AAB 构建成功。正式版编译有两条原来就有的警告：上面那条，和 `ScreenCommon.kt:288` 多余的类型转换（1.10.0 记的是第 281 行）。apksigner 校验通过：只有 v2 签名，1 个签名者，证书 SHA-256 是 `34ea9040…3a97`，和 1.10.0 相同。包名 `com.raydon.moji.android`，1.11.0（49），minSdk 26，targetSdk 36。AAB 的 ZIP 校验通过。APK 60.0 MB | `1.11.0-queue/android-release.log`，结果 XML 在 `/Users/Shared/MojiBuilds/1.10.0/{core,androidApp}/test-results/` |
+| Android 签名正式包 | 13:55:34–14:01:06 一次 Gradle 跑完。两套单元测试都加了 `--rerun`，结果 XML 的时间是 13:56:06–13:56:15，是这次真跑的：core 38 项、App 166 项，0 失败 0 跳过。APK 和 AAB 构建成功。正式版编译有两条原来就有的警告：上面那条，和 `ScreenCommon.kt:288` 多余的类型转换（1.10.0 记的是第 281 行）。apksigner 校验通过：只有 v2 签名，1 个签名者，证书 SHA-256 是 `34ea9040…3a97`，和 1.10.0 相同。包名 `com.raydon.moji.android`，1.11.0（49），minSdk 26，targetSdk 36。AAB 的 ZIP 校验通过。APK 60.0 MB | `1.11.0-queue/android-release.log`，结果 XML 在 `<build-root>/1.10.0/{core,androidApp}/test-results/` |
 | Android 覆盖升级 | 14:10:01 起在只读模拟器上。先卸载，装 1.10.0 正式包（发布页上那个，SHA-256 `38f95498…31c8`），冷启动，从计划页的输入框加一条计划「upgradecheckmoji」（只用字母，免得本机规则把数字读成时间）。再用 `adb install -r` 把 1.11.0 签名正式包装在上面。冷启动后先到今天页，这条计划在「今天要做」里，本包相关的崩溃日志 0 行 | `1.11.0-queue/android-upgrade-smoke.log`，截图在 `build/1.11.0-qa/upgrade/` |
 | 正式包冒烟 | 接着卸载，全新安装 1.11.0 签名正式包，冷启动 `TotalTime` 2678 ms。进程在，本包相关的崩溃日志 0 行，装上的是 1.11.0（49），首屏是今天页，只写着「今天留白。写下的会留在这里。」14:12:53 关掉模拟器 | 同上日志；截图、logcat 和 `release-smoke.json` 在 `build/1.11.0-qa/release-smoke/` |
 
 设备和环境：
 
-- iOS 的测试、截图和升级检查都用模拟器 "Moji 1.5.0 QA"（iOS 18.2，`4DB16103`）。
+- iOS 的测试、截图和升级检查都用模拟器 "Moji 1.5.0 QA"。
 - Android 用只读、不存快照的 API 36 模拟器 `JerreaderM0_API36`，截图时屏幕设成 1179×2556、密度 480，和 iOS 模拟器一样是 393×852 pt 的 3 倍图。
 - 墨记的两台模拟器没有同时开过。同一时段另一个会话开着一台 iPhone 16 Pro 模拟器（`5CE09295`），一直没关；墨记没有碰它。
 - 读屏会话也在跑模拟器测试，排队脚本会等它的构建结束再开始。13:29 用户说“你先做，不干扰”，后面没有再因为别的会话停下来。
@@ -56,7 +56,7 @@
 - 专注进行中（从 7 分钟前开始）
 - 计划页：用来确认原来的首页没变
 
-每张都是一次冷启动，用调试包的启动参数直接进到那个状态。示例数据和以前的截图一样，是平移到今天的那份。示例数据里没有今天写的备忘，所以截今天页时两端都另外放 3 条随手记，id 和文字相同。截图脚本是 `/Users/Shared/MojiBuilds/1.11.0-queue/today_capture.py`（iOS）和 `android_today_capture.py`（Android），对照图由同目录的 `pair_today.py` 拼成，放在 `build/1.11.0-qa/comparisons/`。第一轮的截图和对照图留在 `build/1.11.0-qa/round1/`。
+每张都是一次冷启动，用调试包的启动参数直接进到那个状态。示例数据和以前的截图一样，是平移到今天的那份。示例数据里没有今天写的备忘，所以截今天页时两端都另外放 3 条随手记，id 和文字相同。截图脚本是 `<build-root>/1.11.0-queue/today_capture.py`（iOS）和 `android_today_capture.py`（Android），对照图由同目录的 `pair_today.py` 拼成，放在 `build/1.11.0-qa/comparisons/`。第一轮的截图和对照图留在 `build/1.11.0-qa/round1/`。
 
 **第一轮（13:22–13:35）找出的问题：**
 

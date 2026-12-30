@@ -110,8 +110,9 @@ object BackupService {
 class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as MojiApplication
-        if (app.settings.backupTreeUri == null) return Result.success()
         return try {
+            app.awaitStartup()
+            if (app.settings.backupTreeUri == null) return Result.success()
             if (BackupService.writeAutomaticBackup(app)) Result.success() else Result.retry()
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled

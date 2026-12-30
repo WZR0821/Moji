@@ -54,11 +54,11 @@ fun SettingsPageContent(
     onRequestPermissions: () -> Unit,
 ) {
     when {
-        page == "defaults" -> PlanDefaultsPage(viewModel)
+        page == "defaults" || page=="notifications:defaults" -> PlanDefaultsPage(viewModel)
         page == "widgets" -> PresetsPage(viewModel, onOpen)
         page.startsWith("widgets:") -> PresetEditorPage(page.substringAfter(':').toIntOrNull() ?: 0, viewModel) { onOpen("widgets") }
         page == "pomodoro" -> PomodoroSettingsPage(viewModel)
-        page == "notifications" -> NotificationSettingsPage(viewModel, onRequestPermissions)
+        page == "notifications" -> NotificationSettingsPage(viewModel, onRequestPermissions) { onOpen("notifications:defaults") }
         page == "appearance" -> AppearanceSettingsPage(viewModel)
         page == "permissions" -> PermissionsPage(onRequestPermissions)
         page == "backup" -> BackupPage(viewModel, onExportBackup, onImportBackup, onChooseBackupFolder, onRestoreBackupFolder)
@@ -206,7 +206,7 @@ private fun PresetsPage(viewModel: MojiViewModel, onOpen: (String) -> Unit) {
             }
         }
         item {
-            SettingsSection { Row(Modifier.fillMaxWidth().height(44.dp).clickable(onClick = viewModel::resetPresets).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) { Text("恢复默认预设", color = mojiVermilion, fontSize = 17.sp) } }
+            SettingsSection { Row(Modifier.fillMaxWidth().height(44.dp).clickable(onClick = viewModel::resetPresets).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) { Text("恢复默认预设", color = MaterialTheme.colorScheme.onSurface, fontSize = 17.sp) } }
         }
     }
 }
@@ -264,7 +264,7 @@ private fun PresetField(label: String, value: String, onChange: (String) -> Unit
 }
 
 @Composable
-private fun PomodoroSettingsPage(viewModel: MojiViewModel) {
+internal fun PomodoroSettingsPage(viewModel: MojiViewModel) {
     var focus by remember { mutableIntStateOf(viewModel.defaultFocusMinutes) }
     var shortBreak by remember { mutableIntStateOf(viewModel.shortBreakMinutes) }
     var longBreak by remember { mutableIntStateOf(viewModel.longBreakMinutes) }
@@ -273,7 +273,13 @@ private fun PomodoroSettingsPage(viewModel: MojiViewModel) {
     var autoBreak by remember { mutableStateOf(viewModel.autoStartBreaks) }
     var autoFocus by remember { mutableStateOf(viewModel.autoStartFocus) }
     var awake by remember { mutableStateOf(viewModel.keepScreenAwake) }
+    var sound by remember { mutableStateOf(viewModel.soundEnabled) }
     SettingsList {
+        item {
+            SettingsSection("提醒") {
+                FormToggle("提醒声音", sound, { sound = it; viewModel.setSound(it) })
+            }
+        }
         item {
             SettingsSection("时长", "新的时长会在重置当前阶段或进入下一阶段时生效。", SectionAfter.Top) {
                 FormStepper("专注时长", "$focus 分钟", { focus = (focus - 1).coerceAtLeast(1); viewModel.setPhaseMinutes("focus", focus, defaultsOnly = true) }, { focus = (focus + 1).coerceAtMost(120); viewModel.setPhaseMinutes("focus", focus, defaultsOnly = true) })
@@ -301,12 +307,14 @@ private fun PomodoroSettingsPage(viewModel: MojiViewModel) {
 }
 
 @Composable
-private fun NotificationSettingsPage(viewModel: MojiViewModel, onRequestPermissions: () -> Unit) {
+private fun NotificationSettingsPage(viewModel: MojiViewModel, onRequestPermissions: () -> Unit, defaults:()->Unit) {
     var enabled by remember { mutableStateOf(viewModel.notificationsEnabled) }
     var sound by remember { mutableStateOf(viewModel.soundEnabled) }
     var haptics by remember { mutableStateOf(viewModel.hapticsEnabled) }
     var hour by remember { mutableIntStateOf(viewModel.allDayReminderHour) }
     SettingsList {
+        item { TextButton(onClick=defaults,modifier=Modifier.fillMaxWidth()) {Text("计划默认值  ›")} }
+
         item {
             SettingsSection("提醒", "这是 Moji 内部总开关；Android 系统通知权限仍可在“权限”中检查。具体计划仍需单独选择提醒。", SectionAfter.Top) {
                 FormToggle("允许 App 安排提醒", enabled, { enabled = it; viewModel.setNotifications(it) })

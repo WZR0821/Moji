@@ -18,12 +18,12 @@
 
 | 检查 | 实际结果 | 证据 |
 | --- | --- | --- |
-| iOS 单元测试 | 147 项通过，0 失败（1.6.1 为 134 项，新增 `MojiAppGroupTests` 13 项） | `build/1.6.2-qa/ios-tests.log`；结果包 `/Users/Shared/MojiBuilds/1.6.2-queue/tests.xcresult` |
+| iOS 单元测试 | 147 项通过，0 失败（1.6.1 为 134 项，新增 `MojiAppGroupTests` 13 项） | `build/1.6.2-qa/ios-tests.log`；结果包 `<build-root>/1.6.2-queue/tests.xcresult` |
 | 模拟器覆盖升级点验 | 数据搬迁完整，见下文 | `build/1.6.2-qa/e2e/` |
 | iOS 设备 Release | 构建成功，11:00:38–11:03:02 | `build/1.6.2-qa/ios-release.log` |
 | 安装包校验 | ZIP CRC 通过；App 和 Widget 都是 1.6.2（44）、arm64、iOS 17.0 起；两者签名里都有 App Group；没有描述文件 | `build/1.6.2-qa/package-check.txt` |
 
-iOS 测试用模拟器 "Moji 1.5.0 QA"（iOS 18.2，`4DB16103`），关闭并行测试，没有克隆出别的模拟器。
+iOS 测试用模拟器 "Moji 1.5.0 QA"，关闭并行测试，没有克隆出别的模拟器。
 
 测试跑了两次，都是 147 项通过：
 
@@ -44,7 +44,7 @@ iOS 测试用模拟器 "Moji 1.5.0 QA"（iOS 18.2，`4DB16103`），关闭并行
 
 ## 模拟器覆盖升级点验
 
-用户同意只用 "Moji 1.5.0 QA" 这一台模拟器。脚本和日志在 `build/1.6.2-qa/e2e/`，原件在 `/Users/Shared/MojiBuilds/1.6.2-queue/e2e/`。
+用户同意只用 "Moji 1.5.0 QA" 这一台模拟器。脚本和日志在 `build/1.6.2-qa/e2e/`，原件在 `<build-root>/1.6.2-queue/e2e/`。
 
 **第一阶段（10:53）旧式存储。**
 
@@ -71,7 +71,6 @@ iOS 测试用模拟器 "Moji 1.5.0 QA"（iOS 18.2，`4DB16103`），关闭并行
 
 - 脚本里的 `print "---"` 在 zsh 里报 bad option，只影响日志里的分隔标题。
 - 第一阶段列分组时输出 `ls: : No such file`：未签名的包本来就没有分组，属于预期。
-- Xcode 16.2 的 `simctl get_app_container <设备> <App> <分组名>` 只打印用法说明，改用 `groups` 列出全部分组后取路径。
 
 ## 依据
 
@@ -97,7 +96,7 @@ SideStore 的行为是 2026-11-13 在 GitHub 读源码核实的，没有在真�
   - 没有在 iPhone 真机上装过。桌面上有同一份副本（`~/Desktop/Moji-v1.6.2-build44-unsigned.ipa`，校验值相同）。
 - [源码快照](../dist/Source/Moji-v1.6.2-build44-source.zip)：当前工作区内容，182 个文件逐个校验过，附 [来源清单](../dist/Source/Moji-v1.6.2-build44-workspace-provenance.json)。快照是在写这份验证记录之前生成的，所以不含本文件。
 
-IPA 是用打包脚本的一份副本打出来的：`build/1.6.2-qa/build_ipa_outside_icloud.sh`。和 `Scripts/build_unsigned_ipa.sh` 相比只改了 4 行：工程根目录写死、构建目录和输出目录改到 `/Users/Shared/MojiBuilds/1.6.2-ios-release`，以及对应的目录校验。这样做是为了不在 iCloud 同步的 Documents 里删除和生成几百 MB 的构建目录，1.6.1 也是在 iCloud 之外构建的。签名、核对、打包的命令与工程里的脚本完全相同。工程里的脚本本身没有原样跑过。
+IPA 是用打包脚本的一份副本打出来的：`build/1.6.2-qa/build_ipa_outside_icloud.sh`。和 `Scripts/build_unsigned_ipa.sh` 相比只改了 4 行：工程根目录写死、构建目录和输出目录改到 `<build-root>/1.6.2-ios-release`，以及对应的目录校验。这样做是为了不在 iCloud 同步的 Documents 里删除和生成几百 MB 的构建目录，1.6.1 也是在 iCloud 之外构建的。签名、核对、打包的命令与工程里的脚本完全相同。工程里的脚本本身没有原样跑过。
 
 ```text
 IPA SHA-256

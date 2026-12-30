@@ -14,18 +14,18 @@
 
 | 检查 | 实际结果 | 证据 |
 | --- | --- | --- |
-| Android 单元测试 | LocalInteraction 30 项、PlanQuickChange 8 项通过（1.6.0 为 26+8，新增 4 项覆盖本次修正） | `/Users/Shared/MojiBuilds/1.6.0-toggle-fix/androidApp/test-results/testDebugUnitTest/` |
-| core 单元测试 | BackupContract 13 项、MojiPolicies 6 项、PlanWorkflow 19 项通过 | `/Users/Shared/MojiBuilds/1.6.0-toggle-fix/core/test-results/testAndroidHostTest/` |
-| Android Lint | 0 errors、44 warnings、3 hints。比 1.6.0 多 1 条 `OldTargetApi`，原因是本机新装了 SDK 37，与代码无关 | `/Users/Shared/MojiBuilds/1.6.0-toggle-fix/androidApp/reports/lint-results-debug.txt` |
+| Android 单元测试 | LocalInteraction 30 项、PlanQuickChange 8 项通过（1.6.0 为 26+8，新增 4 项覆盖本次修正） | `<build-root>/1.6.0-toggle-fix/androidApp/test-results/testDebugUnitTest/` |
+| core 单元测试 | BackupContract 13 项、MojiPolicies 6 项、PlanWorkflow 19 项通过 | `<build-root>/1.6.0-toggle-fix/core/test-results/testAndroidHostTest/` |
+| Android Lint | 0 errors、44 warnings、3 hints。比 1.6.0 多 1 条 `OldTargetApi`，原因是本机新装了 SDK 37，与代码无关 | `<build-root>/1.6.0-toggle-fix/androidApp/reports/lint-results-debug.txt` |
 | Android Debug | 构建成功 | `build/1.6.1-qa/android-gradle-verify.log` |
 | iOS 单元测试 | 134 项通过，0 失败 | `build/1.6.1-qa/ios-tests.log` |
-| Android Release | 构建成功 | `/Users/Shared/MojiBuilds/1.6.1-queue/android-release.log` |
-| iOS 设备 Release | 构建成功 | `/Users/Shared/MojiBuilds/1.6.1-queue/ios-release.log` |
+| Android Release | 构建成功 | `<build-root>/1.6.1-queue/android-release.log` |
+| iOS 设备 Release | 构建成功 | `<build-root>/1.6.1-queue/ios-release.log` |
 | 安装包校验 | APK、IPA 的 ZIP CRC 都通过；版本、签名状态与下文一致 | `build/1.6.1-qa/package-check.txt` |
 
 Gradle 这一组（verify.sh 的 Gradle 部分）在 15:09–15:13 一次跑完。其中 androidApp 单元测试读的是构建缓存，输入与 11:53 那次实际运行完全相同，所以结果文件的时间戳是 11:53。
 
-iOS 测试在 15:57 跑，用模拟器 "Moji 1.5.0 QA"（iOS 18.2，`4DB16103`），关闭并行测试，没有克隆出别的模拟器。结果包：`/Users/Shared/MojiBuilds/1.6.1-ios-test/Logs/Test/Test-Moji-2026.11.12_15-57-15-+0900.xcresult`。
+iOS 测试在 15:57 跑，用模拟器 "Moji 1.5.0 QA"，关闭并行测试，没有克隆出别的模拟器。结果包：`<build-root>/1.6.1-ios-test/Logs/Test/Test-Moji-2026.11.12_15-57-15-+0900.xcresult`。
 
 单元测试和模拟器点验是在升版本号之前跑的，跑的是 1.6.0（42）版本号的包。升版本号只改了 `version.properties`、`project.yml` 和 `project.pbxproj` 里的版本字段，没有改代码。正式包是升版本号之后构建的，下面的冷启动检查跑的就是 1.6.1（43）的正式 APK。
 

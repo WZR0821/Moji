@@ -24,17 +24,17 @@
 | 检查 | 实际结果 | 证据 |
 | --- | --- | --- |
 | 版本号 | 约 04:28 改了三处：`version.properties`（1.10.0 / 48）、`Moji.xcodeproj/project.pbxproj` 工程级 Debug 和 Release 的 `MARKETING_VERSION`、`CURRENT_PROJECT_VERSION`，以及 `project.yml`。`plutil -lint` 通过。全仓库搜过，docs 和 README 以外没有遗留的 1.9.0 或 47（`libs.versions.toml` 里的 1.9.0 是 Compose material3 的库版本） | — |
-| iOS 编译 | 升版本号后，04:29:15–04:29:52 编译测试包：0 错误 0 警告，包里是 1.10.0（48）。Swift 源码和主会话 02:06 编的那次相同，这次只重新处理了 Info.plist。对照截图改了两处 iOS 界面后，06:08:20–06:09:02 重编：0 错误 0 警告，只重编了 `DashboardView` 和 `RecordsView` | `/Users/Shared/MojiBuilds/1.10.0-queue/ios-check-fix.log`（04:29 那次是 `ios-check-final.log`） |
+| iOS 编译 | 升版本号后，04:29:15–04:29:52 编译测试包：0 错误 0 警告，包里是 1.10.0（48）。Swift 源码和主会话 02:06 编的那次相同，这次只重新处理了 Info.plist。对照截图改了两处 iOS 界面后，06:08:20–06:09:02 重编：0 错误 0 警告，只重编了 `DashboardView` 和 `RecordsView` | `<build-root>/1.10.0-queue/ios-check-fix.log`（04:29 那次是 `ios-check-final.log`） |
 | iOS 单元测试 | 06:10:24–06:11:40 在模拟器上用改后的代码跑完整套：240 项通过，0 失败，0 跳过。按类分：核心 110、本版新加 25、工作流 16、AI 草稿 14、App Group 13，快速编辑、AI 设置、本机识别各 8，晚间收尾、本周来信各 7，今日提要、AI 当天状态、写入记录各 6，主动出现的开关 3，分享收件箱 2，存储重入 1。改之前 04:47:22–04:48:38 也跑过一次整套，同样 240 项通过。04:30 那次排队时，别的会话的模拟器还开着，被排队脚本拒绝，没有跑；等它关掉才跑的 | `1.10.0-queue/ios-tests-fix.log`，结果包 `tests-fix.xcresult`（04:47 那次是 `ios-tests-final.log`、`tests-final.xcresult`） |
 | iOS 设备 Release | 06:34:51–06:37:43 构建成功，0 警告 | `1.10.0-queue/ios-release.log` |
 | IPA 校验 | ZIP 校验通过。App、小组件和分享扩展都是 1.10.0（48），都是临时签名，签名里都有 `group.com.raydon.minuteplan`。没有描述文件。App 和小组件里都带 App Intents 元数据。脚本最后打印的是“临时签名……符合预期” | 本节下方 |
 | iOS 覆盖升级 | 06:39:05–06:40:16 先编 1.9.0（47）调试包。源码从 1.9.0 的提交 `1838851` 导出，放在仓库外，和 `git archive` 的结果逐文件相同。06:41:38–06:43:50 在 QA 模拟器上做升级：卸载后装 1.9.0，用示例数据写入存储；再用 `simctl install` 把 1.10.0（48）调试包装在上面，不带任何调试参数打开。存储前后都是 schema 13，计划 6、倒数日 3、备忘 3、记录 4、周目标 1、周复盘 1、模板 1；计划标题的摘要都是 `694f7c6ab3f1`，带 AI 来源的计划都是 0 条。装新版时模拟器换了数据目录的编号，数据跟着搬了过去，旧目录不再存在（1.9.0 时也是这样）。两张截图里是同样的三条计划和「完成 2/5」；1.9.0 那张多一张没开启 AI 时的今日提要卡片，1.10.0 按 B6 不再显示 | `1.10.0-queue/ios-upgrade.log`、`ios-upgrade-build.log`，截图在 `build/1.10.0-qa/upgrade/` |
 | Android 编译与单元测试 | 05:29:44–05:31:25 跑 App 单元测试并编调试包：145 项通过，0 失败。只有一条原来就有的警告（`MojiViewModel.kt:289`，多余的安全调用；这行代码和上一版相同），core 没有重编。对照截图改了两处 Android 界面后，06:16:48–06:18:08 和 06:24:07–06:25:17 各重编一次，都是 145 项通过，也没有新警告 | `1.10.0-queue/android-check-fix2.log`（之前两次是 `android-check-final.log`、`android-check-fix.log`） |
-| Android 签名正式包 | 06:30:08–06:33:29 一次 Gradle 跑完：core 单元测试 38 项、App 单元测试 145 项全部通过；APK 和 AAB 构建成功。正式版编译有两条原来就有的警告：上面那条，和 `ScreenCommon.kt:281` 多余的类型转换（文件本版没改）。这次两套单元测试都是从 Gradle 构建缓存里取回的结果，不是重新跑的，所以 06:49:19–06:49:50 用 `--rerun` 又跑了一遍：core 38 项、App 145 项，0 失败 0 跳过，结果 XML 的时间是 06:49:41–06:49:48。apksigner 校验通过：只有 v2 签名，1 个签名者，证书 SHA-256 是 `34ea9040…3a97`，和 1.9.0 相同。包名 `com.raydon.moji.android`，1.10.0（48），minSdk 26，targetSdk 36。AAB 的 ZIP 校验通过。APK 59.9 MB | `1.10.0-queue/android-release.log`、`android-tests-rerun.log`，结果 XML 在 `/Users/Shared/MojiBuilds/1.10.0/{core,androidApp}/test-results/` |
+| Android 签名正式包 | 06:30:08–06:33:29 一次 Gradle 跑完：core 单元测试 38 项、App 单元测试 145 项全部通过；APK 和 AAB 构建成功。正式版编译有两条原来就有的警告：上面那条，和 `ScreenCommon.kt:281` 多余的类型转换（文件本版没改）。这次两套单元测试都是从 Gradle 构建缓存里取回的结果，不是重新跑的，所以 06:49:19–06:49:50 用 `--rerun` 又跑了一遍：core 38 项、App 145 项，0 失败 0 跳过，结果 XML 的时间是 06:49:41–06:49:48。apksigner 校验通过：只有 v2 签名，1 个签名者，证书 SHA-256 是 `34ea9040…3a97`，和 1.9.0 相同。包名 `com.raydon.moji.android`，1.10.0（48），minSdk 26，targetSdk 36。AAB 的 ZIP 校验通过。APK 59.9 MB | `1.10.0-queue/android-release.log`、`android-tests-rerun.log`，结果 XML 在 `<build-root>/1.10.0/{core,androidApp}/test-results/` |
 | Android 覆盖升级 | 06:45:12 起在只读模拟器上：卸载后装 1.9.0 正式包（发布页上那个，SHA-256 `d0992a37…aee0`），冷启动，从输入框加一条计划「upgrade-check-180」；再用 `adb install -r` 把 1.10.0 签名正式包装在上面。冷启动后这条计划还在，本包相关的崩溃日志 0 行 | `1.10.0-queue/android-upgrade-smoke.log`，截图在 `build/1.10.0-qa/upgrade/` |
 | 正式包冒烟 | 接着卸载，全新安装 1.10.0 签名正式包，冷启动 `TotalTime` 2736 ms。进程在，本包相关的崩溃日志 0 行，装上的是 1.10.0（48），首页显示「今天留白」。06:47:48 关掉模拟器。结果文件里的键名 `upgradeFrom180` 是沿用 1.9.0 的脚本，这次实际是从 1.9.0 升级 | 同上日志；截图、logcat 和 `release-smoke.json` 在 `build/1.10.0-qa/release-smoke/` |
 
-iOS 的测试、截图和升级检查都用模拟器 "Moji 1.5.0 QA"（iOS 18.2，`4DB16103`），没有克隆别的模拟器。Android 用只读、不存快照的 API 36 模拟器 `JerreaderM0_API36`。截图时屏幕设成 1179×2556、密度 480，和 iOS 模拟器一样是 393×852 pt 的 3 倍图。两台模拟器没有同时开过。同一时段另一个会话也在用这台机器的模拟器；每次排队前都等它的模拟器和构建结束才开始。
+iOS 的测试、截图和升级检查都用模拟器 "Moji 1.5.0 QA"，没有克隆别的模拟器。Android 用只读、不存快照的 API 36 模拟器 `JerreaderM0_API36`。截图时屏幕设成 1179×2556、密度 480，和 iOS 模拟器一样是 393×852 pt 的 3 倍图。两台模拟器没有同时开过。同一时段另一个会话也在用这台机器的模拟器；每次排队前都等它的模拟器和构建结束才开始。
 
 安装包的 SHA-256 如下。构建产物先放在仓库外，复制进 `dist/` 后内容不变：
 
@@ -54,7 +54,7 @@ iOS 的测试、截图和升级检查都用模拟器 "Moji 1.5.0 QA"（iOS 18.2�
 - 1.8.0 起就有的输入建议条。本版 A2 改了它的来源，所以一起截。
 - 本版新加的 8 个：本机兜底的建议条（没开启 AI 时回车加了「明早八点背单词半小时，工作日都要」）、拆成步骤选「写进说明」、清单备忘下面的「原文」一节、周复盘自动放进两栏的草稿（第一条依据展开）、复盘存好后的下周提议条、备忘转计划的预填（某一行的小半屏打开）、回顾页的「下一步」（没开启 AI）、存为模板的提示（没开启 AI）。
 
-截图脚本是 iOS 的 `/Users/Shared/MojiBuilds/ai-1122-queue/ios_capture.py` 和 Android 的 `android_ai_capture.py`，状态名一一对应。每张都是一次冷启动，用调试包的启动参数直接进到那个状态。对照图由 `/Users/Shared/MojiBuilds/1.10.0-queue/pair_final.py` 拼成，每张 4 个状态，浅色、深色各 9 张，放在 `build/1.10.0-qa/comparisons/`。
+截图脚本是 iOS 的 `<build-root>/ai-1122-queue/ios_capture.py` 和 Android 的 `android_ai_capture.py`，状态名一一对应。每张都是一次冷启动，用调试包的启动参数直接进到那个状态。对照图由 `<build-root>/1.10.0-queue/pair_final.py` 拼成，每张 4 个状态，浅色、深色各 9 张，放在 `build/1.10.0-qa/comparisons/`。
 
 **iOS 全量截图。** 主会话 01:40 截过一轮，之后 02:00–02:04 又改了 4 个 iOS 界面文件，所以这次全部重截，并补上了输入建议条。04:49:07–05:10:26 用 04:29 编的包截了 36 个状态，两种外观共 72 张，0 失败。其中「只分享一张图片」两张和「分享进来的草稿」逐字节相同，和 1.9.0 一样作为单独的检查放进 `checks/`，所以 `ios/` 里是 70 张。
 

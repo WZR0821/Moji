@@ -90,7 +90,6 @@ import com.raydon.moji.android.inkSeed
 import com.raydon.moji.android.iosFill
 import com.raydon.moji.android.iosSecondaryLabel
 import com.raydon.moji.android.mojiDestructive
-import com.raydon.moji.android.mojiVermilion
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -177,6 +176,7 @@ fun aiSettingsSummary(settings: AISettings, keyed: Set<String>): String {
  * MOJI_QA_AI_PAGE), or null for the root page.
  */
 fun aiQaInitialPage(): String? {
+    if (!com.raydon.moji.android.BuildConfig.DEBUG) return null
     val settings = AISettingsStore.shared.settings.value
     return when (AIQAFixture.page) {
         "switcher" -> "ai:switcher"
@@ -237,7 +237,7 @@ fun AISettingsScreen(
 // MARK: - Shared pieces
 
 /** Applies a change and returns the reason when it could not be saved. */
-private fun AISettingsStore.tryChange(
+internal fun AISettingsStore.tryChange(
     keys: Map<String, String> = emptyMap(),
     transform: (AISettings) -> AISettings,
 ): String? = try {
@@ -345,7 +345,7 @@ private fun AISection(
         if (footer.isNotEmpty()) {
             Column(Modifier.padding(start = 40.dp, end = 40.dp, top = 5.5.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 footer.forEach { line ->
-                    Text(line.text, color = if (line.warning) mojiVermilion else iosSecondaryLabel, fontSize = 13.sp, lineHeight = 16.sp)
+                    Text(line.text, color = if (line.warning) MaterialTheme.colorScheme.onSurface else iosSecondaryLabel, fontSize = 13.sp, lineHeight = 16.sp)
                 }
             }
         }
@@ -400,7 +400,7 @@ private fun AIProviderMark(entryID: String, side: Dp = 34.dp) {
 
 /** A thin 朱红 label, like a small collector's stamp beside a title. */
 @Composable
-private fun InkTag(text: String, tint: Color = mojiVermilion) {
+private fun InkTag(text: String, tint: Color = MaterialTheme.colorScheme.onSurface) {
     Text(
         text,
         Modifier.border(0.8.dp, tint.copy(alpha = 0.72f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
@@ -587,7 +587,7 @@ private fun AICheckRow(state: AICheckState, disabled: Boolean, onRun: () -> Unit
             is AICheckState.Failed -> Text(
                 state.message,
                 Modifier.padding(start = 20.dp, end = 20.dp, bottom = 11.dp),
-                fontSize = 13.sp, lineHeight = 18.sp, color = mojiVermilion,
+                fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurface,
             )
             else -> Unit
         }
@@ -709,11 +709,6 @@ private fun AIModelSettingsPage(
             FormSeparator()
             FormToggle("顺延旁批", settings.carryOverNotes, { value -> setNotice(store.tryChange { it.copy(carryOverNotes = value) }) })
             FormSeparator()
-            FormToggle("本周来信", settings.weeklyLetter, { value ->
-                setNotice(store.tryChange { it.copy(weeklyLetter = value) })
-                AIWeeklyLetterState.reschedule()
-            })
-            FormSeparator()
             FormToggle("没开启时也显示入口", settings.showsEntriesWhenOff, { value -> setNotice(store.tryChange { it.copy(showsEntriesWhenOff = value) }) })
         }
 
@@ -803,7 +798,7 @@ private fun AIModelSwitcherPage(
                         AIModelLabel(AIProvider.kind(id), model.id, Modifier.weight(1f))
                         if (settings.isInUse(model.id, id)) {
                             Spacer(Modifier.width(8.dp))
-                            AICheckmark(mojiVermilion)
+                            AICheckmark(MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }

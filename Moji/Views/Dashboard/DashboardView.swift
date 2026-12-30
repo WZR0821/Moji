@@ -18,6 +18,7 @@ private struct PlanBreakdownRoute: Identifiable {
 struct DashboardView: View {
     @ObservedObject var store: PlanStore
     @ObservedObject var pomodoro: PomodoroEngine
+    var summaryOnly = false
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var isQuickEntryFocused = false
@@ -125,7 +126,18 @@ struct DashboardView: View {
         }
     }
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if summaryOnly {
+            Group {
+                if showsWrap { eveningWrapCard }
+                else if showsBrief { dailyBriefCard }
+                else { Text("今天还没有足够的记录").font(.subheadline).foregroundStyle(.secondary) }
+            }.onAppear { refreshDailyBrief(); refreshEveningWrap() }
+             .sheet(item:$breakdownRoute) { breakdownSheet($0) }
+             .aiIntroSheet(isPresented:$showsAIIntro)
+        } else { legacyDashboard }
+    }
+    private var legacyDashboard: some View {
         NavigationStack {
             dashboardPage
         }
@@ -294,8 +306,6 @@ struct DashboardView: View {
     private var dashboardNavigation: some View {
         dashboardList
             .navigationTitle("计划")
-            .toolbarBackground(Color.planBackground, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
             .toolbar { dashboardToolbar }
             .navigationDestination(isPresented: $showsCalendar) {
                 PlanCalendarView(store: store)

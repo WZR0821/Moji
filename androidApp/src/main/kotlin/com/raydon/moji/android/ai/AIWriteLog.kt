@@ -164,6 +164,7 @@ class AIWriteLog(private val prefs: AIPreferences, now: Instant = Instant.now(),
 
     /** Three writes for the photographed screens, one of them taken back. */
     fun seedForQA(plans: List<CheckInItem>, now: ZonedDateTime) {
+        if (!com.raydon.moji.android.BuildConfig.DEBUG) return
         fun at(hour: Int, minute: Int) = now.toLocalDate().atTime(hour, minute).atZone(now.zone).toInstant().toEpochMilli() / 1000.0
         val first = plans.take(1)
         state.value = listOf(

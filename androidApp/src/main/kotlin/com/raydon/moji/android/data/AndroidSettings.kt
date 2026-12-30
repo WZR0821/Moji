@@ -150,6 +150,29 @@ class AndroidSettings(context: Context) {
         prefs.edit().also { editor -> (0..2).forEach { index -> editor.remove("preset.$index.button").remove("preset.$index.title").remove("preset.$index.category") } }.apply()
     }
 
+    // Local only. Do not add stopwatch fields to PlanPreferencesArchive.
+    internal fun readCountUp(): CountUpSession? {
+        val id = prefs.getString("countUp.id", null) ?: return null
+        return CountUpSession(
+            id, prefs.getString("countUp.title", null) ?: "专注记录",
+            prefs.getString("countUp.category", null) ?: "study", prefs.getString("countUp.plan", null),
+            java.time.Instant.ofEpochMilli(prefs.getLong("countUp.anchor", 0L)),
+            prefs.getBoolean("countUp.running", false), prefs.getLong("countUp.banked", 0L),
+        )
+    }
+
+    internal fun writeCountUp(value: CountUpSession?) {
+        prefs.edit()
+            .putString("countUp.id", value?.id)
+            .putString("countUp.title", value?.title)
+            .putString("countUp.category", value?.category)
+            .putString("countUp.plan", value?.planId)
+            .putLong("countUp.anchor", value?.anchor?.toEpochMilli() ?: 0L)
+            .putLong("countUp.banked", value?.bankedMillis ?: 0L)
+            .putBoolean("countUp.running", value?.running ?: false)
+            .apply()
+    }
+
     fun updatePomodoro(state: PomodoroState) {
         prefs.edit()
             .putString("pomodoro.phase", state.phase)
